@@ -370,6 +370,8 @@
         </div>
 
         <!-- Side-by-Side Feature Storytelling Copy (Alternating Right / Left beside the zoomed 3D component) -->
+        <div class="copy-scrim copy-scrim--left" id="copy-scrim-left" aria-hidden="true"></div>
+        <div class="copy-scrim copy-scrim--right" id="copy-scrim-right" aria-hidden="true"></div>
         <div class="feature-copy-layer">
           <!-- ACT 1: Sidebar zoomed on LEFT -> Copy on RIGHT -->
           <article class="feature-card feature-card--right" data-act="1">
@@ -401,9 +403,9 @@
             <h2>Columns, List, and Dual Pane on demand.</h2>
             <p>Resize Miller columns smoothly at 120fps, toggle List columns right from the table header, and split into Dual Pane whenever you need to move or sync folders.</p>
             <div class="live-mode-strip" id="live-mode-strip">
-              <span data-mode="columns" class="is-on">⌘3 Columns</span>
-              <span data-mode="list">⌘2 List</span>
-              <span data-mode="dual">⇧⌘D Dual Pane</span>
+              <button type="button" data-mode="columns" class="is-on">⌘3 Columns</button>
+              <button type="button" data-mode="list">⌘2 List</button>
+              <button type="button" data-mode="dual">⇧⌘D Dual Pane</button>
             </div>
           </article>
 
