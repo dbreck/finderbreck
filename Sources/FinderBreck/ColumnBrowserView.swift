@@ -29,6 +29,7 @@ struct ColumnBrowserView: View {
                 }
                 .frame(maxHeight: .infinity)
             }
+            .clipped()
             .onChange(of: tab.url) {
                 let paths = tab.columnDirectories
                 if paths.count == 1 { tab.columnRoot = tab.url }
@@ -204,6 +205,8 @@ private struct BrowserColumnContents: View {
                             }
                         }
                         .padding(.vertical, theme.density == .compact ? 0 : 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                         .tag(item.url)
                         .help(item.url.path)
                         .onDrag { NSItemProvider(object: item.url as NSURL) }

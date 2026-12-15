@@ -2,6 +2,7 @@ import Foundation
 
 public enum PathCopyFormat: String, CaseIterable, Identifiable, Sendable {
     case posix = "POSIX Path"
+    case terminal = "Terminal"
     case shellEscaped = "Shell Escaped"
     case tilde = "Tilde (~/) Path"
     case fileURL = "file:// URL"
@@ -32,6 +33,8 @@ public enum PathFormatter {
         switch style {
         case .posix:
             return path
+        case .terminal:
+            return terminalEscape(path)
         case .shellEscaped:
             return shellEscape(path)
         case .tilde:
@@ -73,6 +76,20 @@ public enum PathFormatter {
             let prefixed = rel.hasPrefix("/") || rel.hasPrefix("./") || rel.hasPrefix("../") ? rel : "./" + rel
             return "url('\(prefixed)')"
         }
+    }
+
+    public static func terminalEscape(_ path: String) -> String {
+        guard !path.isEmpty else { return "" }
+        let needsEscape = CharacterSet(charactersIn: " \t\n\\\"'`$&|;<>()*?[]{}~!#")
+        var out = ""
+        out.reserveCapacity(path.count + 8)
+        for scalar in path.unicodeScalars {
+            if needsEscape.contains(scalar) {
+                out.append("\\")
+            }
+            out.unicodeScalars.append(scalar)
+        }
+        return out
     }
 
     public static func shellEscape(_ path: String) -> String {

@@ -173,10 +173,13 @@ struct InspectorView: View {
 
     @State private var metadata: FileMetadata?
     @State private var media: MediaInfo?
+    @State private var thumbnail: NSImage?
     @State private var tagLabels = [String]()
     @State private var metadataError: String?
     @State private var copiedHex: String?
     @State private var refresh = 0
+
+    private static let fastImageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "tiff", "tif", "bmp", "ico"]
 
     private var metadataKey: String {
         "\(item?.url.path ?? "")|\(item?.modified.timeIntervalSince1970 ?? 0)|\(item?.size ?? 0)|\(folderRevision)|\(refresh)"
@@ -234,9 +237,9 @@ struct InspectorView: View {
                     if let onCopyPath {
                         HStack(spacing: 6) {
                             Button("Copy Path") { onCopyPath(item.url, .posix) }.controlSize(.small)
+                            Button("Terminal") { onCopyPath(item.url, .terminal) }.controlSize(.small)
                             Button("~/") { onCopyPath(item.url, .tilde) }.controlSize(.small)
                             Button("Relative") { onCopyPath(item.url, .relative) }.controlSize(.small)
-                            Button("Shell") { onCopyPath(item.url, .shellEscaped) }.controlSize(.small)
                         }
                     }
 
@@ -292,18 +295,36 @@ struct InspectorView: View {
         }
         .frame(maxHeight: .infinity)
         .background(.background)
+        .clipped()
         .task(id: metadataKey) {
-            metadata = nil; media = nil; metadataError = nil; tagLabels = []; copiedHex = nil
+            metadata = nil; media = nil; thumbnail = nil; metadataError = nil; tagLabels = []; copiedHex = nil
             guard let current = item else { return }
+            // Brief debounce so rapid clicks/arrow navigation in Column View never stall.
+            try? await Task.sleep(for: .milliseconds(45))
+            guard !Task.isCancelled else { return }
             let url = current.url, isDir = current.directory
+            let wantsThumb = !isDir && Self.fastImageExtensions.contains(url.pathExtension.lowercased())
             async let labelsTask = Task.detached { (try? FileTags.labels(url)) ?? [] }.value
             async let metaTask = Task.detached { Result { try FileMetadata(url: url) } }.value
             async let mediaTask = Task.detached(priority: .utility) { MediaInspectorAnalyzer.analyze(url, isDirectory: isDir) }.value
+            async let thumbTask: CGImage? = Task.detached(priority: .utility) {
+                guard wantsThumb,
+                      let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 640
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+            }.value
 
-            let (labels, metaResult, mediaValue) = await (labelsTask, metaTask, mediaTask)
+            let (labels, metaResult, mediaValue, cgThumb) = await (labelsTask, metaTask, mediaTask, thumbTask)
             guard !Task.isCancelled else { return }
             tagLabels = labels
             media = mediaValue
+            if let cgThumb {
+                thumbnail = NSImage(cgImage: cgThumb, size: NSSize(width: cgThumb.width, height: cgThumb.height))
+            }
             switch metaResult {
             case .success(let value): metadata = value
             case .failure(let error): metadataError = error.localizedDescription
@@ -348,6 +369,26 @@ struct InspectorView: View {
                     }
                 }
             }
+        } else if let thumbnail {
+            ZStack {
+                if media?.hasAlpha == true {
+                    CheckerboardView().clipShape(.rect(cornerRadius: 8))
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.22))
+                }
+                Image(nsImage: thumbnail)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(6)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 200)
+            .clipShape(.rect(cornerRadius: 8))
+        } else if !item.directory && Self.fastImageExtensions.contains(item.url.pathExtension.lowercased()) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.black.opacity(0.18))
+                .overlay { ProgressView().controlSize(.small) }
+                .frame(height: 200)
         } else {
             ZStack {
                 if media?.hasAlpha == true || media?.isSVG == true {
@@ -356,6 +397,7 @@ struct InspectorView: View {
                 QuickPreview(url: item.url, revision: metadataKey)
                     .frame(height: 200)
                     .clipShape(.rect(cornerRadius: 8))
+                    .allowsHitTesting(false)
             }
             .frame(height: 200)
         }

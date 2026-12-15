@@ -27,6 +27,8 @@ final class NewFeaturesTests: XCTestCase {
         try Data().write(to: img); try Data().write(to: css); try Data().write(to: js)
 
         XCTAssertEqual(PathFormatter.format(img, as: .posix), img.standardizedFileURL.path)
+        let term = PathFormatter.format(img, as: .terminal)
+        XCTAssertTrue(term.hasSuffix("/my\\ site/assets/hero\\'s\\ banner.png"))
         XCTAssertTrue(PathFormatter.format(img, as: .shellEscaped).contains("'\\''"))
         XCTAssertEqual(PathFormatter.format(img, as: .tilde, homeDirectory: root), "~/my site/assets/hero's banner.png")
         XCTAssertTrue(PathFormatter.format(img, as: .fileURL).hasPrefix("file:///"))

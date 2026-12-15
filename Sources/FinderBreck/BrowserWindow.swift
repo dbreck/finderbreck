@@ -73,7 +73,6 @@ struct BrowserWindow: View {
                             onConvertImage: { imageConversion = ImageConversionRequest(urls: [$0], destination: workspace.active.tab.url) },
                             onCopyPath: { url, fmt in workspace.copyPaths(as: fmt, urls: [url]) }
                         )
-                        .id(workspace.active.tab.selected.first?.url)
                     case .shelf: shelf
                     case .terminal:
                         ShellPanel(session: workspace.shell, directory: workspace.active.tab.url, visible: $workspace.shellVisible)
@@ -88,6 +87,7 @@ struct BrowserWindow: View {
                 idealHeight: edge.side ? nil : enabled == [.shelf] ? 96 : 240,
                 maxHeight: edge.side ? nil : enabled == [.shelf] ? 130 : 480
             )
+            .clipped()
         }
     }
 
@@ -127,6 +127,7 @@ struct BrowserWindow: View {
                 statusBar
             }
             .frame(minWidth: 560)
+            .clipped()
 
             modules(.right)
         }
