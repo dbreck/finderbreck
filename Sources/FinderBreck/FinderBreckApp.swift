@@ -80,6 +80,11 @@ private struct WorkspaceHost: View {
 private struct BrowserCommands: Commands {
     let workspace: Workspace?
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") {
+                UpdateChecker.shared.checkManually()
+            }
+        }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") {
                 if isTextOrTerminalFocused() {
@@ -262,7 +267,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.runModal()
         return .terminateCancel
     }
-    func applicationDidFinishLaunching(_ notification: Notification) { NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true) }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        UpdateChecker.shared.checkOnLaunch()
+    }
     func applicationWillTerminate(_ notification: Notification) { ShellSession.stopAll() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { transfers?.hasPending != true }
 }

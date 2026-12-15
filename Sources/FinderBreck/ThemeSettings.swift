@@ -297,6 +297,7 @@ struct TagDotsView: View {
 
 struct SettingsView: View {
     @Bindable var theme = AppTheme.shared
+    @Bindable var updater = UpdateChecker.shared
     var body: some View {
         TabView {
             Form {
@@ -345,8 +346,24 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .tabItem { Label("Terminal", systemImage: "terminal") }
+
+            Form {
+                Toggle("Automatically check for updates on launch", isOn: $updater.automaticallyCheckOnLaunch)
+                LabeledContent("Installed Version", value: "v\(updater.currentVersionString)")
+                if let checked = updater.lastChecked {
+                    LabeledContent("Last Checked", value: checked.formatted(date: .abbreviated, time: .shortened))
+                }
+                Button("Check for Updates Now…") {
+                    updater.checkManually()
+                }
+                Text("Updates are downloaded from GitHub Releases and verified against FinderBreck's Apple Developer ID signature before installing.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .formStyle(.grouped)
+            .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
         }
-        .frame(width: 480, height: 300)
+        .frame(width: 480, height: 320)
         .padding(8)
     }
 }
