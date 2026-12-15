@@ -281,17 +281,135 @@ struct ShellPanel: View {
     }
 }
 
-struct WindowFrameRestorer: NSViewRepresentable {
-    let id: UUID
-    final class Anchor: NSView {
-        var key = ""
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard let window, !key.isEmpty, window.frameAutosaveName != key else { return }
-            window.setFrameUsingName(key)
-            window.setFrameAutosaveName(key)
+/// Pure frame math for toggling a window between full usable screen (`visibleFrame`) and its prior frame.
+enum WindowFillGeometry {
+    static func isFilled(_ frame: NSRect, in visibleFrame: NSRect, tolerance: CGFloat = 4) -> Bool {
+        abs(frame.minX - visibleFrame.minX) <= tolerance &&
+        abs(frame.minY - visibleFrame.minY) <= tolerance &&
+        abs(frame.width - visibleFrame.width) <= tolerance &&
+        abs(frame.height - visibleFrame.height) <= tolerance
+    }
+
+    static func nextFrame(
+        current: NSRect,
+        visibleFrame: NSRect,
+        savedRestore: NSRect?
+    ) -> (target: NSRect, updatedSavedRestore: NSRect?) {
+        if isFilled(current, in: visibleFrame) {
+            let fallbackWidth = min(1440, max(1000, visibleFrame.width * 0.8))
+            let fallbackHeight = min(880, max(640, visibleFrame.height * 0.8))
+            let fallback = NSRect(
+                x: visibleFrame.midX - fallbackWidth / 2,
+                y: visibleFrame.midY - fallbackHeight / 2,
+                width: fallbackWidth,
+                height: fallbackHeight
+            )
+            let candidate = savedRestore ?? fallback
+            let clampedWidth = min(candidate.width, visibleFrame.width)
+            let clampedHeight = min(candidate.height, visibleFrame.height)
+            let clampedX = min(max(candidate.minX, visibleFrame.minX), visibleFrame.maxX - clampedWidth)
+            let clampedY = min(max(candidate.minY, visibleFrame.minY), visibleFrame.maxY - clampedHeight)
+            return (NSRect(x: clampedX, y: clampedY, width: clampedWidth, height: clampedHeight), nil)
+        } else {
+            return (visibleFrame, current)
         }
     }
+}
+
+struct WindowFrameRestorer: NSViewRepresentable {
+    let id: UUID
+
+    @MainActor
+    final class Anchor: NSView {
+        var key = ""
+        private var savedRestoreFrame: NSRect?
+        nonisolated(unsafe) private var eventMonitor: Any?
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil {
+                removeMonitor()
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeMonitor()
+            guard let window else { return }
+            if !key.isEmpty, window.frameAutosaveName != key {
+                window.setFrameUsingName(key)
+                window.setFrameAutosaveName(key)
+            }
+            installToolbarDoubleClickMonitor(for: window)
+        }
+
+        deinit {
+            if let monitor = eventMonitor {
+                NSEvent.removeMonitor(monitor)
+            }
+        }
+
+        private func removeMonitor() {
+            if let monitor = eventMonitor {
+                NSEvent.removeMonitor(monitor)
+                eventMonitor = nil
+            }
+        }
+
+        private func installToolbarDoubleClickMonitor(for targetWindow: NSWindow) {
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self, weak targetWindow] event in
+                guard let self, let window = targetWindow,
+                      event.window === window,
+                      event.clickCount == 2,
+                      !window.styleMask.contains(.fullScreen),
+                      event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                      self.isEmptyTitlebarOrToolbarClick(event, in: window) else {
+                    return event
+                }
+                self.toggleFillViewport(window)
+                return nil
+            }
+        }
+
+        private func isEmptyTitlebarOrToolbarClick(_ event: NSEvent, in window: NSWindow) -> Bool {
+            let point = event.locationInWindow
+            let titlebarBottom = window.contentLayoutRect.maxY
+            guard point.y >= titlebarBottom && point.y <= window.frame.height else { return false }
+
+            guard let themeFrame = window.contentView?.superview,
+                  let hitView = themeFrame.hitTest(point) else {
+                return true
+            }
+
+            var current: NSView? = hitView
+            while let view = current {
+                if view is NSControl || view is NSTextView {
+                    return false
+                }
+                let className = NSStringFromClass(type(of: view))
+                if className.contains("ThemeWidget") || className.contains("HostingView") {
+                    return false
+                }
+                if className.contains("ToolbarView") || className.contains("Titlebar") || view === themeFrame {
+                    return true
+                }
+                current = view.superview
+            }
+            return true
+        }
+
+        private func toggleFillViewport(_ window: NSWindow) {
+            guard let screen = window.screen ?? NSScreen.main else { return }
+            let result = WindowFillGeometry.nextFrame(
+                current: window.frame,
+                visibleFrame: screen.visibleFrame,
+                savedRestore: savedRestoreFrame
+            )
+            savedRestoreFrame = result.updatedSavedRestore
+            window.setFrame(result.target, display: true, animate: true)
+        }
+    }
+
     func makeNSView(context: Context) -> Anchor {
         let view = Anchor()
         view.key = "FinderBreck.browser." + id.uuidString
