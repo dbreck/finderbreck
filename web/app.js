@@ -123,24 +123,24 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // ---- Initial clean GPU states ----
+    // ---- Initial clean GPU states (1.5x super-sampled rig scaled to 0.60..0.92 for native Retina sharpness) ----
     gsap.set(rig, {
       rotationX: 12,
       rotationY: 0,
       rotationZ: 0,
       xPercent: 0,
       y: 235,
-      scale: 0.90,
+      scale: 0.60,
       transformPerspective: 2200
     });
     gsap.set([tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { "--spot": 0, opacity: 1 });
     gsap.set([titlebar, statusbar], { opacity: 1 });
     gsap.set([scrimLeft, scrimRight], { opacity: 0 });
     gsap.set(allCards, { yPercent: -50, y: 28, autoAlpha: 0 });
-    gsap.set(terminalLayer, { x: 0, y: 76, z: 0, scale: 0.96, autoAlpha: 0 });
-    gsap.set(paletteLayer, { z: 230, y: -26, scale: 0.92, autoAlpha: 0 });
+    gsap.set(terminalLayer, { x: 0, y: 114, z: 0, scale: 0.96, autoAlpha: 0 });
+    gsap.set(paletteLayer, { z: 340, y: -38, scale: 0.92, autoAlpha: 0 });
     gsap.set(viewCols, { autoAlpha: 1, scale: 1, y: 0 });
-    gsap.set([viewList, viewDual], { autoAlpha: 0, scale: 1.04, y: 14 });
+    gsap.set([viewList, viewDual], { autoAlpha: 0, scale: 1.04, y: 20 });
 
     // Helpers for silky scrubbed editorial card entry/exit
     function cardEnter(card, at) {
@@ -221,9 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
         rotationX: 5,
         rotationY: 22,
         rotationZ: 1.4,
-        xPercent: 8,
+        xPercent: 5.3,
         y: 0,
-        scale: 1.30,
+        scale: 0.87,
         duration: 1.05,
         ease: "power2.inOut"
       }, 0.25)
@@ -234,7 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(voidGlow, { xPercent: -20, scale: 1.18, opacity: 1, duration: 1.1 }, 0.25)
       // Non-focused layers melt smoothly into studio shadow while Sidebar lifts & blooms
       .to([titlebar, statusbar, tabsLayer, centerLayer, inspectorLayer], { opacity: 0.15, duration: 0.8 }, 0.55)
-      .to(sidebarLayer, { x: -18, z: 142, scale: 1.17, "--spot": 1, opacity: 1, duration: 0.95, ease: "power2.out" }, 0.55)
+      .to(sidebarLayer, { x: -27, z: 213, scale: 1.15, "--spot": 1, opacity: 1, duration: 0.95, ease: "power2.out" }, 0.55)
       .to(scrimRight, { opacity: 1, duration: 0.65 }, 0.75);
 
     cardEnter(card1, 0.92);
@@ -255,9 +255,9 @@ document.addEventListener("DOMContentLoaded", () => {
         rotationX: 14,
         rotationY: -15,
         rotationZ: -1.6,
-        xPercent: 42,
+        xPercent: 28,
         y: 222,
-        scale: 1.38,
+        scale: 0.92,
         duration: 1.15,
         ease: "power2.inOut"
       }, 2.75)
@@ -266,7 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(voidGlow, { xPercent: 20, yPercent: -12, duration: 1.1 }, 2.75)
       // Tabs detach forward & bloom while surroundings soften into dark studio void
       .to([titlebar, statusbar, sidebarLayer, centerLayer, inspectorLayer], { opacity: 0.15, duration: 0.7 }, 3.25)
-      .to(tabsLayer, { y: -14, z: 128, scale: 1.10, "--spot": 1, opacity: 1, duration: 0.85, ease: "power2.out" }, 3.25)
+      .to(tabsLayer, { y: -21, z: 192, scale: 1.08, "--spot": 1, opacity: 1, duration: 0.85, ease: "power2.out" }, 3.25)
       .to(scrimLeft, { opacity: 1, duration: 0.6 }, 3.35);
 
     cardEnter(card2, 3.52);
@@ -285,9 +285,9 @@ document.addEventListener("DOMContentLoaded", () => {
         rotationX: 6,
         rotationY: -12,
         rotationZ: 0.8,
-        xPercent: 18,
+        xPercent: 12,
         y: 16,
-        scale: 1.08,
+        scale: 0.72,
         duration: 0.85,
         ease: "power2.inOut"
       }, 4.7)
@@ -302,19 +302,19 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(rig, {
         rotationX: 3,
         rotationY: -8,
-        xPercent: 19,
+        xPercent: 12.7,
         y: 12,
-        scale: 1.31,
+        scale: 0.87,
         duration: 0.95,
         ease: "sine.inOut"
       }, 5.25)
-      .to(centerLayer, { z: 80, duration: 0.9, ease: "sine.inOut" }, 5.25)
+      .to(centerLayer, { z: 120, duration: 0.9, ease: "sine.inOut" }, 5.25)
 
       // PHASE 3B (5.88 -> 7.25): LIQUID DEPTH CROSS-MORPH: Columns -> List View
-      .to(viewCols, { autoAlpha: 0, scale: 0.95, y: -14, duration: 0.42, ease: "power2.inOut" }, 5.88)
+      .to(viewCols, { autoAlpha: 0, scale: 0.95, y: -20, duration: 0.42, ease: "power2.inOut" }, 5.88)
       .fromTo(
         viewList,
-        { autoAlpha: 0, scale: 1.05, y: 14 },
+        { autoAlpha: 0, scale: 1.05, y: 20 },
         { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: "power2.out" },
         5.96
       )
@@ -322,17 +322,17 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(rig, {
         rotationX: 2,
         rotationY: -4,
-        scale: 1.35,
+        scale: 0.90,
         duration: 1.15,
         ease: "sine.inOut"
       }, 6.1)
       .to(specular, { xPercent: 12, opacity: 0.65, duration: 1.1 }, 6.1)
 
       // PHASE 3C (7.25 -> 8.55): LIQUID DEPTH CROSS-MORPH: List View -> Dual Pane
-      .to(viewList, { autoAlpha: 0, scale: 0.95, y: -14, duration: 0.42, ease: "power2.inOut" }, 7.25)
+      .to(viewList, { autoAlpha: 0, scale: 0.95, y: -20, duration: 0.42, ease: "power2.inOut" }, 7.25)
       .fromTo(
         viewDual,
-        { autoAlpha: 0, scale: 1.05, y: 14 },
+        { autoAlpha: 0, scale: 1.05, y: 20 },
         { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: "power2.out" },
         7.33
       )
@@ -340,8 +340,8 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(rig, {
         rotationX: 4,
         rotationY: -9,
-        xPercent: 18,
-        scale: 1.24,
+        xPercent: 12,
+        scale: 0.83,
         duration: 0.95,
         ease: "sine.inOut"
       }, 7.3);
@@ -362,9 +362,9 @@ document.addEventListener("DOMContentLoaded", () => {
         rotationX: 9,
         rotationY: 13,
         rotationZ: 1.5,
-        xPercent: -4,
+        xPercent: -2.7,
         y: -18,
-        scale: 1.06,
+        scale: 0.71,
         duration: 1.1,
         ease: "power2.inOut"
       }, 8.6)
@@ -373,8 +373,8 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(voidGlow, { xPercent: -18, yPercent: 6, duration: 1.05 }, 8.6)
       .to([titlebar, tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { opacity: 0.22, duration: 0.7 }, 8.85)
       // Terminal slides smoothly up from bottom deck, then ⌘K Palette descends smoothly in Z-space
-      .to(terminalLayer, { x: 24, y: 0, z: 96, scale: 1.0, autoAlpha: 1, duration: 0.65, ease: "power2.out" }, 8.95)
-      .to(paletteLayer, { z: 175, y: -10, scale: 1.10, autoAlpha: 1, duration: 0.6, ease: "power2.out" }, 9.15)
+      .to(terminalLayer, { x: 36, y: 0, z: 144, scale: 1.0, autoAlpha: 1, duration: 0.65, ease: "power2.out" }, 8.95)
+      .to(paletteLayer, { z: 262, y: -15, scale: 1.10, autoAlpha: 1, duration: 0.6, ease: "power2.out" }, 9.15)
       .to(scrimRight, { opacity: 1, duration: 0.55 }, 9.15);
 
     cardEnter(card4, 9.32);
@@ -386,17 +386,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     master
       .to(scrimRight, { opacity: 0, duration: 0.45 }, 10.35)
-      .to(paletteLayer, { z: 230, y: -28, scale: 0.94, autoAlpha: 0, duration: 0.5, ease: "power2.in" }, 10.35)
-      .to(terminalLayer, { x: 0, y: 74, z: 0, scale: 0.96, autoAlpha: 0, duration: 0.5, ease: "power2.in" }, 10.4)
+      .to(paletteLayer, { z: 340, y: -42, scale: 0.94, autoAlpha: 0, duration: 0.5, ease: "power2.in" }, 10.35)
+      .to(terminalLayer, { x: 0, y: 110, z: 0, scale: 0.96, autoAlpha: 0, duration: 0.5, ease: "power2.in" }, 10.4)
       // Mid-flight hardware breath during sweep back to Right
       .to([titlebar, statusbar, tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { opacity: 0.65, duration: 0.45 }, 10.5)
       .to(rig, {
         rotationX: 5,
         rotationY: -21,
         rotationZ: -1.6,
-        xPercent: -14,
+        xPercent: -9.3,
         y: -26,
-        scale: 1.24,
+        scale: 0.83,
         duration: 1.15,
         ease: "power2.inOut"
       }, 10.55)
@@ -405,8 +405,8 @@ document.addEventListener("DOMContentLoaded", () => {
       .to(voidGlow, { xPercent: 18, yPercent: 0, duration: 1.1 }, 10.55)
       // Media Inspector lifts forward & blooms while swatches cascade gently in 3D Z-space
       .to([titlebar, statusbar, tabsLayer, sidebarLayer, centerLayer], { opacity: 0.14, duration: 0.7 }, 10.95)
-      .to(inspectorLayer, { x: 4, z: 132, scale: 1.13, "--spot": 1, opacity: 1, duration: 0.85, ease: "power2.out" }, 10.95)
-      .to(swatches, { z: (i) => 46 + i * 16, y: (i) => -3 - i * 1.5, stagger: 0.055, duration: 0.7, ease: "power2.out" }, 11.15)
+      .to(inspectorLayer, { x: 6, z: 198, scale: 1.13, "--spot": 1, opacity: 1, duration: 0.85, ease: "power2.out" }, 10.95)
+      .to(swatches, { z: (i) => 68 + i * 24, y: (i) => -4.5 - i * 2.2, stagger: 0.055, duration: 0.7, ease: "power2.out" }, 11.15)
       .to(scrimLeft, { opacity: 1, duration: 0.55 }, 11.1);
 
     cardEnter(card5, 11.25);
@@ -427,7 +427,7 @@ document.addEventListener("DOMContentLoaded", () => {
         rotationZ: 0,
         xPercent: 0,
         y: 0,
-        scale: 0.90,
+        scale: 0.60,
         duration: 0.85,
         ease: "power2.inOut"
       }, 12.55)
