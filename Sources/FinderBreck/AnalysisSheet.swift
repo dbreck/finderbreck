@@ -98,7 +98,7 @@ struct AnalysisSheet: View {
                             HStack {
                                 Text(url.path).font(.caption).textSelection(.enabled)
                                 Spacer()
-                                Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                                Button("Reveal") { DefaultFileBrowserManager.revealInAppleFinder([url]) }
                             }
                         }
                     }

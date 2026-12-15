@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "${0:A:h:h}"
 
-VERSION="${FINDERBRECK_VERSION:-0.1.2}"
-BUILD_NUMBER="${FINDERBRECK_BUILD:-3}"
+VERSION="${FINDERBRECK_VERSION:-0.1.3}"
+BUILD_NUMBER="${FINDERBRECK_BUILD:-4}"
 SIGNING_IDENTITY="${FINDERBRECK_RELEASE_IDENTITY:-Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-finderbreck}"
 SKIP_NOTARY="${SKIP_NOTARY:-0}"
@@ -51,6 +51,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDocumentTypes</key>
+<array>
+  <dict>
+    <key>CFBundleTypeName</key><string>Folder</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.folder</string>
+      <string>public.directory</string>
+      <string>public.volume</string>
+    </array>
+  </dict>
+</array>
 </dict></plist>
 PLIST
 

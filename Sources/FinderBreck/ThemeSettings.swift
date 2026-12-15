@@ -298,6 +298,7 @@ struct TagDotsView: View {
 struct SettingsView: View {
     @Bindable var theme = AppTheme.shared
     @Bindable var updater = UpdateChecker.shared
+    @Bindable var defaultBrowser = DefaultFileBrowserManager.shared
     var body: some View {
         TabView {
             Form {
@@ -362,8 +363,42 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
+
+            Form {
+                LabeledContent("Current Default File Viewer") {
+                    Text(defaultBrowser.isDefaultFileBrowser ? "FinderBreck" : defaultBrowser.currentFileViewerBundleID)
+                        .font(.system(.body, design: .monospaced))
+                        .foregroundStyle(defaultBrowser.isDefaultFileBrowser ? .green : .secondary)
+                }
+
+                HStack(spacing: 10) {
+                    Button("Set FinderBreck as Default") {
+                        defaultBrowser.setFinderBreckAsDefault()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(defaultBrowser.isDefaultFileBrowser)
+
+                    Button("Restore Apple Finder") {
+                        defaultBrowser.restoreAppleFinderAsDefault()
+                    }
+                    .disabled(!defaultBrowser.isDefaultFileBrowser)
+                }
+
+                if let msg = defaultBrowser.statusMessage {
+                    Text(msg)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Text("Routes “Show in Finder”, “Reveal in Finder”, Terminal “open .”, and folder launches from other apps into FinderBreck. macOS always reserves Desktop icons and standard Open/Save dialogs for Apple Finder.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .formStyle(.grouped)
+            .onAppear { defaultBrowser.refreshStatus() }
+            .tabItem { Label("System", systemImage: "macwindow") }
         }
-        .frame(width: 480, height: 320)
+        .frame(width: 500, height: 340)
         .padding(8)
     }
 }

@@ -371,7 +371,7 @@ struct NativeFileList: NSViewRepresentable {
         }
         @objc func trashSelection() { parent.trash?() }
         @objc func deletePermanentSelection() { parent.deletePermanent?() }
-        @objc func revealSelection() { NSWorkspace.shared.activateFileViewerSelecting(selected.map(\.url)) }
+        @objc func revealSelection() { DefaultFileBrowserManager.revealInAppleFinder(selected.map(\.url)) }
         @objc func copyPathFormatted(_ sender: NSMenuItem) {
             guard let raw = sender.representedObject as? String, let style = PathCopyFormat(rawValue: raw) else { return }
             parent.copyPath?(selected.map(\.url), style)

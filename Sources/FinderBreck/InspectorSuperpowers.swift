@@ -278,7 +278,7 @@ struct InspectorView: View {
                         Text("LOCATION").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                         Text(item.url.path).font(.caption).textSelection(.enabled).foregroundStyle(.secondary)
                         HStack {
-                            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }.controlSize(.small)
+                            Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder([item.url]) }.controlSize(.small)
                             ShareLink(item: item.url) { Label("Share", systemImage: "square.and.arrow.up") }.controlSize(.small)
                         }
                     }

@@ -36,7 +36,7 @@ struct GitStatusSheet: View {
                                 Button("Stage…") { change = (.stage, entry) }.disabled(!entry.canStage)
                                 Button("Unstage…") { change = (.unstage, entry) }.disabled(!entry.canUnstage)
                             }.fixedSize().disabled(loading)
-                            Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([snapshot.root.appendingPathComponent(entry.path)]) }
+                            Button("Reveal") { DefaultFileBrowserManager.revealInAppleFinder([snapshot.root.appendingPathComponent(entry.path)]) }
                         }
                     }
                 }

@@ -15,6 +15,26 @@ extension Notification.Name {
     static let finderBreckOpenPalette = Notification.Name("FinderBreck.OpenPalette")
     static let finderBreckOpenTrash = Notification.Name("FinderBreck.OpenTrash")
     static let finderBreckPinCurrent = Notification.Name("FinderBreck.PinCurrent")
+    static let finderBreckOpenExternalURLs = Notification.Name("FinderBreck.OpenExternalURLs")
+}
+
+@MainActor
+final class ExternalOpenQueue {
+    static let shared = ExternalOpenQueue()
+    private var pending: [URL] = []
+
+    func enqueue(_ urls: [URL]) {
+        let fileURLs = urls.filter(\.isFileURL)
+        guard !fileURLs.isEmpty else { return }
+        pending.append(contentsOf: fileURLs)
+        NotificationCenter.default.post(name: .finderBreckOpenExternalURLs, object: nil)
+    }
+
+    func drain() -> [URL] {
+        let items = pending
+        pending.removeAll()
+        return items
+    }
 }
 
 @main struct FinderBreckApp: App {
@@ -56,6 +76,11 @@ private struct WorkspaceHost: View {
                     .background { if let windowID { WindowFrameRestorer(id: windowID) } }
                     .focusedSceneValue(\.browserWorkspace, workspace)
                     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in workspace.refresh() }
+                    .onReceive(NotificationCenter.default.publisher(for: .finderBreckOpenExternalURLs)) { _ in
+                        guard NSApp.keyWindow != nil || sessions.snapshot(for: windowID ?? UUID()) != nil || true else { return }
+                        let urls = ExternalOpenQueue.shared.drain()
+                        if !urls.isEmpty { workspace.revealExternalURLs(urls) }
+                    }
             } else { ProgressView("Opening workspace…") }
         }
         .task {
@@ -67,6 +92,8 @@ private struct WorkspaceHost: View {
                 let model = Workspace(transfers: transfers, restoring: sessions.snapshot(for: id))
                 workspace = model
                 sessions.record(id, workspace: model.snapshot)
+                let initialExternal = ExternalOpenQueue.shared.drain()
+                if !initialExternal.isEmpty { model.revealExternalURLs(initialExternal) }
                 for other in sessions.additionalWindows(excluding: id) { openWindow(id: "browser", value: other) }
             }
         }
@@ -270,7 +297,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(handleRevealAppleEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kAEMiscStandards),
+            andEventID: AEEventID(kAEActivate)
+        )
         UpdateChecker.shared.checkOnLaunch()
+    }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        Task { @MainActor in
+            ExternalOpenQueue.shared.enqueue(urls)
+        }
+    }
+    @objc private func handleRevealAppleEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+        guard let direct = event.paramDescriptor(forKeyword: keyDirectObject) else { return }
+        var urls: [URL] = []
+        if direct.descriptorType == typeAEList {
+            for i in 1...max(1, direct.numberOfItems) {
+                if let item = direct.atIndex(i)?.fileURLValue { urls.append(item) }
+            }
+        } else if let single = direct.fileURLValue {
+            urls.append(single)
+        }
+        if !urls.isEmpty {
+            Task { @MainActor in
+                ExternalOpenQueue.shared.enqueue(urls)
+            }
+        }
     }
     func applicationWillTerminate(_ notification: Notification) { ShellSession.stopAll() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { transfers?.hasPending != true }

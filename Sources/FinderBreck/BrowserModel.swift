@@ -407,6 +407,40 @@ struct WorkspaceSnapshot: Codable, Equatable {
             }
         }
     }
+    func revealExternalURLs(_ urls: [URL]) {
+        let valid = urls.map(\.standardizedFileURL).filter { $0.isFileURL }
+        guard let first = valid.first else { return }
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: first.path, isDirectory: &isDir)
+
+        if valid.count == 1 && exists && isDir.boolValue {
+            if active.tab.url.standardizedFileURL != first {
+                active.add(first)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let parent = first.deletingLastPathComponent().standardizedFileURL
+        if active.tab.url.standardizedFileURL != parent {
+            active.add(parent)
+        }
+        let targetTab = active.tab
+        let toSelect = Set(valid)
+        targetTab.selection = toSelect
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            targetTab.selection = toSelect
+            if targetTab.viewMode == .columns {
+                let matching = targetTab.visible.filter { toSelect.contains($0.url.standardizedFileURL) }
+                if !matching.isEmpty {
+                    targetTab.columnSelection = matching
+                }
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     func terminal() {
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { message = "Terminal could not be found."; return }
         NSWorkspace.shared.open([active.tab.url], withApplicationAt: app, configuration: .init()) { _, error in

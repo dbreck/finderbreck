@@ -225,7 +225,7 @@ struct SearchSheet: View {
                     }
                 }
                 Divider()
-                Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+                Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder(urls) }
             } primaryAction: { ids in
                 if let first = ids.first {
                     let url = URL(fileURLWithPath: first)

@@ -25,7 +25,7 @@ final class QuickLookWindowController: NSObject, NSWindowDelegate {
                 self?.close()
             },
             onReveal: {
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                DefaultFileBrowserManager.revealInAppleFinder([url])
             },
             onClose: { [weak self] in
                 self?.close()

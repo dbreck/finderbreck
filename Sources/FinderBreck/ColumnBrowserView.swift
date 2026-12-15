@@ -257,7 +257,7 @@ private struct BrowserColumnContents: View {
                         Button("Edit Tags…") { onAction?(.editTags(urls)) }
                         Button("Compress Here…") { onAction?(.compress(urls, directory)) }
                         Divider()
-                        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+                        Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder(urls) }
                         Divider()
                         Button("Move to Trash…", role: .destructive) {
                             tab.selectInColumn(items, directory: directory)

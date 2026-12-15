@@ -758,7 +758,7 @@ struct PaneContents: View {
         Button("Compress Here…") { onAction?(.compress(urls, tab.url)) }
         Button("Convert Images…") { onAction?(.convertImage(urls, tab.url)) }
         Divider()
-        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+        Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder(urls) }
         Divider()
         Button("Move to Trash…", role: .destructive) { tab.selection = Set(urls); workspace.trashSelection() }
         Button("Delete Immediately…", role: .destructive) { tab.selection = Set(urls); workspace.deleteSelectionPermanently() }
