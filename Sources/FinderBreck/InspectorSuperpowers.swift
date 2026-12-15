@@ -1,6 +1,6 @@
 import SwiftUI
 import AppKit
-import Quartz
+import QuickLookThumbnailing
 import ImageIO
 import CoreText
 import FinderBreckCore
@@ -174,6 +174,7 @@ struct InspectorView: View {
     @State private var metadata: FileMetadata?
     @State private var media: MediaInfo?
     @State private var thumbnail: NSImage?
+    @State private var loadedURL: URL?
     @State private var tagLabels = [String]()
     @State private var metadataError: String?
     @State private var copiedHex: String?
@@ -181,8 +182,38 @@ struct InspectorView: View {
 
     private static let fastImageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "tiff", "tif", "bmp", "ico"]
 
+    private static func generateThumbnail(for url: URL, isDirectory: Bool) async -> NSImage? {
+        if isDirectory { return nil }
+        let ext = url.pathExtension.lowercased()
+        if fastImageExtensions.contains(ext) {
+            let cg: CGImage? = await Task.detached(priority: .utility) {
+                guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 640
+                ]
+                return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+            }.value
+            if let cg {
+                return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            }
+        }
+        let request = QLThumbnailGenerator.Request(
+            fileAt: url,
+            size: CGSize(width: 480, height: 320),
+            scale: 2.0,
+            representationTypes: .thumbnail
+        )
+        return await withCheckedContinuation { continuation in
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { rep, _ in
+                continuation.resume(returning: rep?.nsImage)
+            }
+        }
+    }
+
     private var metadataKey: String {
-        "\(item?.url.path ?? "")|\(item?.modified.timeIntervalSince1970 ?? 0)|\(item?.size ?? 0)|\(folderRevision)|\(refresh)"
+        "\(item?.url.path ?? "")|\(item?.modified.timeIntervalSince1970 ?? 0)|\(item?.size ?? 0)|\(refresh)"
     }
 
     var body: some View {
@@ -297,44 +328,60 @@ struct InspectorView: View {
         .background(.background)
         .clipped()
         .task(id: metadataKey) {
-            metadata = nil; media = nil; thumbnail = nil; metadataError = nil; tagLabels = []; copiedHex = nil
-            guard let current = item else { return }
-            // Brief debounce so rapid clicks/arrow navigation in Column View never stall.
-            try? await Task.sleep(for: .milliseconds(45))
-            guard !Task.isCancelled else { return }
+            guard let current = item else {
+                metadata = nil
+                media = nil
+                thumbnail = nil
+                loadedURL = nil
+                metadataError = nil
+                tagLabels = []
+                copiedHex = nil
+                return
+            }
             let url = current.url, isDir = current.directory
-            let wantsThumb = !isDir && Self.fastImageExtensions.contains(url.pathExtension.lowercased())
+            // Keep existing metadata/preview in place during the brief off-main-thread load
+            // so switching files performs one atomic swap with zero flicker or layout jump.
+            try? await Task.sleep(for: .milliseconds(16))
+            guard !Task.isCancelled else { return }
             async let labelsTask = Task.detached { (try? FileTags.labels(url)) ?? [] }.value
             async let metaTask = Task.detached { Result { try FileMetadata(url: url) } }.value
             async let mediaTask = Task.detached(priority: .utility) { MediaInspectorAnalyzer.analyze(url, isDirectory: isDir) }.value
-            async let thumbTask: CGImage? = Task.detached(priority: .utility) {
-                guard wantsThumb,
-                      let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
-                let opts: [CFString: Any] = [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 640
-                ]
-                return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
-            }.value
+            async let thumbTask = Self.generateThumbnail(for: url, isDirectory: isDir)
 
-            let (labels, metaResult, mediaValue, cgThumb) = await (labelsTask, metaTask, mediaTask, thumbTask)
+            let (labels, metaResult, mediaValue, thumbImage) = await (labelsTask, metaTask, mediaTask, thumbTask)
             guard !Task.isCancelled else { return }
+            if loadedURL != url { copiedHex = nil }
+            loadedURL = url
             tagLabels = labels
             media = mediaValue
-            if let cgThumb {
-                thumbnail = NSImage(cgImage: cgThumb, size: NSSize(width: cgThumb.width, height: cgThumb.height))
-            }
+            thumbnail = thumbImage
             switch metaResult {
-            case .success(let value): metadata = value
-            case .failure(let error): metadataError = error.localizedDescription
+            case .success(let value):
+                metadata = value
+                metadataError = nil
+            case .failure(let error):
+                metadata = nil
+                metadataError = error.localizedDescription
             }
         }
     }
 
     @ViewBuilder
     private func previewArea(for item: BrowserItem) -> some View {
-        if let media, media.isFont {
+        if item.directory {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.16))
+                Image(nsImage: AppTheme.shared.icon(for: item.url, isDirectory: true))
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 112, height: 112)
+                    .shadow(color: .black.opacity(0.32), radius: 8, y: 4)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 180)
+            .clipShape(.rect(cornerRadius: 8))
+        } else if let media, media.isFont {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Aa Bb Cc 123")
                     .font(.custom(media.fontPostScript ?? media.fontFamily ?? "", size: 28))
@@ -346,7 +393,7 @@ struct InspectorView: View {
                 }
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 120, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 180, alignment: .leading)
             .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 8))
         } else if let media, let code = media.codePreview, !media.isSVG {
             VStack(alignment: .leading, spacing: 6) {
@@ -371,35 +418,33 @@ struct InspectorView: View {
             }
         } else if let thumbnail {
             ZStack {
-                if media?.hasAlpha == true {
+                if media?.hasAlpha == true || media?.isSVG == true {
                     CheckerboardView().clipShape(.rect(cornerRadius: 8))
                 } else {
                     RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.22))
                 }
                 Image(nsImage: thumbnail)
                     .resizable()
+                    .interpolation(.high)
                     .scaledToFit()
                     .padding(6)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 200)
+            .frame(height: 180)
             .clipShape(.rect(cornerRadius: 8))
-        } else if !item.directory && Self.fastImageExtensions.contains(item.url.pathExtension.lowercased()) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.black.opacity(0.18))
-                .overlay { ProgressView().controlSize(.small) }
-                .frame(height: 200)
         } else {
             ZStack {
-                if media?.hasAlpha == true || media?.isSVG == true {
-                    CheckerboardView().clipShape(.rect(cornerRadius: 8))
-                }
-                QuickPreview(url: item.url, revision: metadataKey)
-                    .frame(height: 200)
-                    .clipShape(.rect(cornerRadius: 8))
-                    .allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.16))
+                Image(nsImage: AppTheme.shared.icon(for: item.url, isDirectory: false))
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 96, height: 96)
+                    .shadow(color: .black.opacity(0.28), radius: 6, y: 3)
             }
-            .frame(height: 200)
+            .frame(maxWidth: .infinity)
+            .frame(height: 180)
+            .clipShape(.rect(cornerRadius: 8))
         }
     }
 

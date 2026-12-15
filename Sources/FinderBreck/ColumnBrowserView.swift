@@ -8,7 +8,7 @@ struct ColumnBrowserView: View {
     let activate: () -> Void
     @Binding var quickLook: URL?
     var onAction: ((PaneAction) -> Void)?
-    @FocusState private var focusedDirectory: URL?
+    @State private var focusedDirectory: URL?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -52,7 +52,7 @@ private struct BrowserColumn: View {
     let activate: () -> Void
     @Binding var quickLook: URL?
     var onAction: ((PaneAction) -> Void)?
-    var focusedDirectory: FocusState<URL?>.Binding
+    @Binding var focusedDirectory: URL?
     @State private var listing: BrowserTab?
 
     var body: some View {
@@ -65,7 +65,7 @@ private struct BrowserColumn: View {
                     activate: activate,
                     quickLook: $quickLook,
                     onAction: onAction,
-                    focusedDirectory: focusedDirectory,
+                    focusedDirectory: $focusedDirectory,
                     listing: listing
                 )
             } else {
@@ -83,17 +83,14 @@ private struct BrowserColumnContents: View {
     let activate: () -> Void
     @Binding var quickLook: URL?
     var onAction: ((PaneAction) -> Void)?
-    var focusedDirectory: FocusState<URL?>.Binding
+    @Binding var focusedDirectory: URL?
     @Bindable var listing: BrowserTab
     @Bindable private var theme = AppTheme.shared
     @Environment(\.colorScheme) private var scheme
     private var persistedWidth: CGFloat { tab.columnWidth(for: directory) }
     @State private var dragStartWidth: CGFloat?
     @State private var liveWidth: CGFloat?
-    @State private var editingItemURL: URL?
-    @State private var lastSelectedURL: URL?
-    @State private var lastSelectedAt: Date = .distantPast
-    @State private var pendingRenameTask: Task<Void, Never>?
+    @State private var hoveringDivider = false
     private var width: CGFloat { liveWidth ?? persistedWidth }
 
     private var selectedIDs: Set<URL> {
@@ -103,25 +100,6 @@ private struct BrowserColumnContents: View {
         let paths = tab.columnDirectories
         if let index = paths.firstIndex(of: directory), paths.indices.contains(index + 1) { return [paths[index + 1]] }
         return []
-    }
-
-    private var selection: Binding<Set<URL>> {
-        Binding(get: { selectedIDs }, set: { ids in
-            activate(); focusedDirectory.wrappedValue = directory
-            if ids.count == 1, let only = ids.first {
-                if lastSelectedURL != only {
-                    pendingRenameTask?.cancel()
-                    if editingItemURL != only { editingItemURL = nil }
-                    lastSelectedURL = only
-                    lastSelectedAt = Date()
-                }
-            } else {
-                pendingRenameTask?.cancel()
-                editingItemURL = nil
-                lastSelectedURL = nil
-            }
-            tab.selectInColumn(listing.visible.filter { ids.contains($0.url) }, directory: directory)
-        })
     }
 
     var body: some View {
@@ -163,58 +141,93 @@ private struct BrowserColumnContents: View {
                         Button("Try Again") { listing.reload() }
                     }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(listing.visible, selection: selection) { item in
-                        HStack(spacing: 7) {
-                            FileIcon(url: item.url, size: 17, isDirectory: item.directory)
-                            if editingItemURL == item.url {
-                                InlineRenameField(
-                                    initialName: item.name,
-                                    isDirectory: item.directory,
-                                    fontSize: 12.5,
-                                    onCommit: { newName in
-                                        editingItemURL = nil
-                                        workspace.performRename(item: item, to: newName)
-                                    },
-                                    onCancel: {
-                                        editingItemURL = nil
-                                    }
-                                )
-                                .frame(height: 20)
-                            } else {
-                                Text(item.name)
-                                    .font(.system(size: 12.5))
-                                    .lineLimit(1)
-                                    .simultaneousGesture(
-                                        TapGesture(count: 1).onEnded {
-                                            handleFilenameClick(for: item)
-                                        }
-                                    )
-                            }
-                            Spacer(minLength: 4)
-                            if editingItemURL != item.url {
-                                TagDotsView(colors: item.tagColors, dotSize: 6.5)
-                                if item.directory {
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 9.5, weight: .semibold))
-                                        .foregroundStyle(.tertiary)
-                                } else if item.link {
-                                    Image(systemName: "arrow.turn.up.right")
-                                        .font(.system(size: 9.5))
-                                        .foregroundStyle(.tertiary)
-                                }
-                            }
+                    NativeColumnList(
+                        items: listing.visible,
+                        directory: directory,
+                        selectedURLs: selectedIDs,
+                        isFocused: focusedDirectory == directory,
+                        rowHeight: theme.density.rowHeight,
+                        canTransfer: workspace.dual && !workspace.operationBusy,
+                        onSelect: { items in
+                            activate()
+                            focusedDirectory = directory
+                            tab.selectInColumn(items, directory: directory)
+                        },
+                        onOpen: { items in
+                            open(items)
+                        },
+                        onQuickLook: { url in
+                            quickLook = url
+                        },
+                        onFocusLeft: {
+                            let paths = tab.columnDirectories
+                            guard let index = paths.firstIndex(of: directory), index > 0 else { return }
+                            focusedDirectory = paths[index - 1]
+                        },
+                        onFocusRight: {
+                            let paths = tab.columnDirectories
+                            guard let index = paths.firstIndex(of: directory), paths.indices.contains(index + 1) else { return }
+                            focusedDirectory = paths[index + 1]
+                        },
+                        onCommitRename: { item, newName in
+                            workspace.performRename(item: item, to: newName)
+                        },
+                        onCopyPath: { urls, style in
+                            workspace.copyPaths(as: style, urls: urls)
+                        },
+                        onOpenInNewTab: { url in
+                            activate()
+                            workspace.active.add(url)
+                        },
+                        onPinFolder: { url in
+                            onAction?(.pinFolder(url))
+                        },
+                        onBatchRename: { urls in
+                            onAction?(.batchRename(urls))
+                        },
+                        onCompareTwo: { a, b in
+                            onAction?(.compareTwoFiles(a, b))
+                        },
+                        onCopyFiles: { urls in
+                            workspace.copyFiles(urls: urls)
+                        },
+                        onCutFiles: { urls in
+                            workspace.cutFiles(urls: urls)
+                        },
+                        onPasteHere: {
+                            activate()
+                            workspace.pasteFilesSmart()
+                        },
+                        onDuplicate: { urls in
+                            workspace.transferReview = TransferRequest(sources: urls, destination: directory, move: false, policy: .keepBoth)
+                        },
+                        onCopyToOtherPane: { urls in
+                            activate()
+                            workspace.transfer(urls, to: workspace.other.tab.url, move: false)
+                        },
+                        onMoveToOtherPane: { urls in
+                            activate()
+                            workspace.confirmMove(urls, to: workspace.other.tab.url)
+                        },
+                        onEditTags: { urls in
+                            onAction?(.editTags(urls))
+                        },
+                        onCompress: { urls in
+                            onAction?(.compress(urls, directory))
+                        },
+                        onTrash: { items in
+                            tab.selectInColumn(items, directory: directory)
+                            workspace.trashSelection()
+                        },
+                        onDeletePermanent: { items in
+                            tab.selectInColumn(items, directory: directory)
+                            workspace.deleteSelectionPermanently()
+                        },
+                        onReceiveDrop: { urls in
+                            activate()
+                            workspace.transfer(urls, to: directory, move: false)
                         }
-                        .padding(.vertical, theme.density == .compact ? 0 : 2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .tag(item.url)
-                        .help(item.url.path)
-                        .onDrag { NSItemProvider(object: item.url as NSURL) }
-                    }
-                    .listStyle(.plain)
-                    .environment(\.defaultMinListRowHeight, theme.density.rowHeight)
-                    .focused(focusedDirectory, equals: directory)
-                    .accessibilityLabel("Column: \(directory.path)")
+                    )
                     .overlay {
                         if listing.visible.isEmpty && !listing.loading {
                             Text(listing.filter.isEmpty ? "Empty folder" : "No matching files")
@@ -222,74 +235,6 @@ private struct BrowserColumnContents: View {
                                 .foregroundStyle(.secondary)
                                 .allowsHitTesting(false)
                         }
-                    }
-                    .contextMenu(forSelectionType: URL.self) { ids in
-                        let urls = Array(ids)
-                        let items = listing.visible.filter { ids.contains($0.url) }
-                        Button("Open") { open(ids) }
-                        OpenWithSubmenu(urls: urls) { workspace.message = $0 }
-                        Button("Quick Look") { quickLook = ids.first }
-                        Divider()
-                        Menu("Copy Path") {
-                            ForEach(PathCopyFormat.allCases) { style in
-                                Button(style.rawValue) { workspace.copyPaths(as: style, urls: urls) }
-                            }
-                        }
-                        if items.count == 1, let only = items.first, only.directory {
-                            Button("Open in New Tab") { activate(); workspace.active.add(only.url) }
-                            Button("Pin to Favorites…") { onAction?(.pinFolder(only.url)) }
-                        }
-                        Divider()
-                        if items.count == 1, let only = items.first {
-                            Button("Rename…") {
-                                pendingRenameTask?.cancel()
-                                editingItemURL = only.url
-                            }
-                        } else if items.count > 1 {
-                            Button("Batch Rename (\(items.count))…") { onAction?(.batchRename(urls)) }
-                        }
-                        if items.count == 2 && items.allSatisfy({ !$0.directory }) {
-                            Button("Compare Selected Files…") { onAction?(.compareTwoFiles(items[0].url, items[1].url)) }
-                        }
-                        Button("Copy") { workspace.copyFiles(urls: urls) }
-                        Button("Cut") { workspace.cutFiles(urls: urls) }
-                        Button("Paste Here") { activate(); workspace.pasteFilesSmart() }
-                        Button("Duplicate…") { workspace.transferReview = TransferRequest(sources: urls, destination: directory, move: false, policy: .keepBoth) }
-                        Button("Copy to Other Pane") { activate(); workspace.transfer(urls, to: workspace.other.tab.url, move: false) }.disabled(!workspace.dual || workspace.operationBusy)
-                        Button("Move to Other Pane…") { activate(); workspace.confirmMove(urls, to: workspace.other.tab.url) }.disabled(!workspace.dual || workspace.operationBusy)
-                        Button("Edit Tags…") { onAction?(.editTags(urls)) }
-                        Button("Compress Here…") { onAction?(.compress(urls, directory)) }
-                        Divider()
-                        Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder(urls) }
-                        Divider()
-                        Button("Move to Trash…", role: .destructive) {
-                            tab.selectInColumn(items, directory: directory)
-                            workspace.trashSelection()
-                        }
-                        Button("Delete Immediately…", role: .destructive) {
-                            tab.selectInColumn(items, directory: directory)
-                            workspace.deleteSelectionPermanently()
-                        }
-                    } primaryAction: { ids in open(ids) }
-                    .onKeyPress(.space) {
-                        guard editingItemURL == nil else { return .ignored }
-                        quickLook = selectedIDs.first; return .handled
-                    }
-                    .onKeyPress(.return) {
-                        guard editingItemURL == nil else { return .ignored }
-                        open(selectedIDs); return .handled
-                    }
-                    .onKeyPress(.rightArrow) {
-                        guard editingItemURL == nil else { return .ignored }
-                        let paths = tab.columnDirectories
-                        guard let index = paths.firstIndex(of: directory), paths.indices.contains(index + 1) else { return .ignored }
-                        focusedDirectory.wrappedValue = paths[index + 1]; return .handled
-                    }
-                    .onKeyPress(.leftArrow) {
-                        guard editingItemURL == nil else { return .ignored }
-                        let paths = tab.columnDirectories
-                        guard let index = paths.firstIndex(of: directory), index > 0 else { return .ignored }
-                        focusedDirectory.wrappedValue = paths[index - 1]; return .handled
                     }
                 }
             }
@@ -303,7 +248,13 @@ private struct BrowserColumnContents: View {
             .frame(width: 8)
             .contentShape(Rectangle())
             .onHover { hovering in
-                if hovering { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                if hovering && !hoveringDivider {
+                    hoveringDivider = true
+                    NSCursor.resizeLeftRight.push()
+                } else if !hovering && hoveringDivider {
+                    hoveringDivider = false
+                    NSCursor.pop()
+                }
             }
             .onTapGesture(count: 2) {
                 let longest = listing.visible.map(\.name.count).max() ?? 16
@@ -328,16 +279,7 @@ private struct BrowserColumnContents: View {
             .help("Drag to resize column (double-click to auto-fit)")
         }
         .frame(maxHeight: .infinity)
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
-            activate(); workspace.transfer(urls, to: directory, move: false); return true
-        }
         .onAppear { syncOptions() }
-        .onChange(of: focusedDirectory.wrappedValue) {
-            guard focusedDirectory.wrappedValue == directory else { return }
-            let values = listing.visible.filter { selectedIDs.contains($0.url) }
-            activate(); tab.selectInColumn(values, directory: directory)
-        }
         .onChange(of: tab.showHidden) { syncOptions() }
         .onChange(of: tab.sort) { syncOptions() }
         .onChange(of: tab.ascending) { syncOptions() }
@@ -360,35 +302,575 @@ private struct BrowserColumnContents: View {
         if hiddenChanged { listing.reload() }
     }
 
-    private func handleFilenameClick(for item: BrowserItem) {
-        let flags = NSEvent.modifierFlags
-        guard !flags.contains(.command), !flags.contains(.shift) else { return }
-        guard editingItemURL == nil else { return }
-        guard selectedIDs == [item.url], lastSelectedURL == item.url else {
-            lastSelectedURL = item.url
-            lastSelectedAt = Date()
-            return
-        }
-        guard Date().timeIntervalSince(lastSelectedAt) >= 0.35 else { return }
-        pendingRenameTask?.cancel()
-        pendingRenameTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(380))
-            guard !Task.isCancelled, selectedIDs == [item.url], editingItemURL == nil else { return }
-            editingItemURL = item.url
-        }
-    }
-
-    private func open(_ ids: Set<URL>) {
-        pendingRenameTask?.cancel()
-        pendingRenameTask = nil
-        guard editingItemURL == nil else { return }
+    private func open(_ items: [BrowserItem]) {
         activate()
-        let items = listing.visible.filter { ids.contains($0.url) }
         if let item = items.first, items.count == 1, item.directory {
             tab.selectInColumn(items, directory: directory)
-            focusedDirectory.wrappedValue = item.url
+            focusedDirectory = item.url
         } else {
             for item in items where !item.directory { workspace.open(item) }
         }
+    }
+}
+
+// MARK: - Native AppKit Column Table
+
+private struct NativeColumnList: NSViewRepresentable {
+    let items: [BrowserItem]
+    let directory: URL
+    let selectedURLs: Set<URL>
+    let isFocused: Bool
+    let rowHeight: CGFloat
+    let canTransfer: Bool
+    let onSelect: ([BrowserItem]) -> Void
+    let onOpen: ([BrowserItem]) -> Void
+    let onQuickLook: (URL) -> Void
+    let onFocusLeft: () -> Void
+    let onFocusRight: () -> Void
+    let onCommitRename: (BrowserItem, String) -> Void
+    let onCopyPath: ([URL], PathCopyFormat) -> Void
+    let onOpenInNewTab: (URL) -> Void
+    let onPinFolder: (URL) -> Void
+    let onBatchRename: ([URL]) -> Void
+    let onCompareTwo: (URL, URL) -> Void
+    let onCopyFiles: ([URL]) -> Void
+    let onCutFiles: ([URL]) -> Void
+    let onPasteHere: () -> Void
+    let onDuplicate: ([URL]) -> Void
+    let onCopyToOtherPane: ([URL]) -> Void
+    let onMoveToOtherPane: ([URL]) -> Void
+    let onEditTags: ([URL]) -> Void
+    let onCompress: ([URL]) -> Void
+    let onTrash: ([BrowserItem]) -> Void
+    let onDeletePermanent: ([BrowserItem]) -> Void
+    let onReceiveDrop: ([URL]) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+
+        let table = ColumnTableView()
+        table.headerView = nil
+        table.style = .inset
+        table.intercellSpacing = NSSize(width: 0, height: 1)
+        table.rowHeight = rowHeight
+        table.allowsTypeSelect = true
+        table.allowsMultipleSelection = true
+        table.allowsEmptySelection = true
+        table.usesAlternatingRowBackgroundColors = false
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.backgroundColor = .clear
+
+        let col = NSTableColumn(identifier: .init("ColumnItem"))
+        col.resizingMask = .autoresizingMask
+        table.addTableColumn(col)
+
+        table.delegate = context.coordinator
+        table.dataSource = context.coordinator
+        table.target = context.coordinator
+        table.doubleAction = #selector(Coordinator.openSelection)
+
+        table.registerForDraggedTypes([.fileURL])
+        table.setDraggingSourceOperationMask(.copy, forLocal: true)
+        table.setDraggingSourceOperationMask(.copy, forLocal: false)
+
+        table.onSecondClickSelectedName = { [weak coordinator = context.coordinator] row in
+            coordinator?.scheduleInlineRename(row: row)
+        }
+        table.onCancelPendingRename = { [weak coordinator = context.coordinator] in
+            coordinator?.cancelPendingRename()
+        }
+        table.onReclickExistingSelection = { [weak coordinator = context.coordinator] in
+            coordinator?.notifySelectionChanged()
+        }
+        table.keyAction = { [weak coordinator = context.coordinator] keyCode, modifiers in
+            coordinator?.handleKey(keyCode: keyCode, modifiers: modifiers)
+        }
+
+        let menu = NSMenu()
+        menu.delegate = context.coordinator
+        table.menu = menu
+
+        scroll.documentView = table
+        context.coordinator.table = table
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        guard let table = coordinator.table else { return }
+
+        if table.rowHeight != rowHeight { table.rowHeight = rowHeight }
+
+        coordinator.updating = true
+        defer { coordinator.updating = false }
+
+        let themeKey = "\(AppTheme.shared.accent.rawValue)|\(AppTheme.shared.tintOrdinaryFolders)"
+        let signatures = items.map {
+            "\($0.url.path)\u{0}\($0.directory)\u{0}\($0.link)\u{0}\($0.tagColors.map(\.rawValue))"
+        }
+        if coordinator.editingItem == nil && (coordinator.signatures != signatures || coordinator.themeKey != themeKey) {
+            coordinator.signatures = signatures
+            coordinator.themeKey = themeKey
+            coordinator.items = items
+            table.reloadData()
+        } else if coordinator.editingItem == nil {
+            coordinator.items = items
+        }
+
+        let indexes = IndexSet(coordinator.items.indices.filter { selectedURLs.contains(coordinator.items[$0].url) })
+        if table.selectedRowIndexes != indexes {
+            table.selectRowIndexes(indexes, byExtendingSelection: false)
+            if let first = indexes.first {
+                table.scrollRowToVisible(first)
+            }
+        }
+
+        if isFocused && !coordinator.wasFocused {
+            if let window = table.window, !(window.firstResponder is NSTextView), window.firstResponder !== table {
+                window.makeFirstResponder(table)
+            }
+        }
+        coordinator.wasFocused = isFocused
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+        var parent: NativeColumnList
+        weak var table: ColumnTableView?
+        var items: [BrowserItem] = []
+        var signatures: [String] = []
+        var themeKey = ""
+        var updating = false
+        var wasFocused = false
+        var lastSelectionChangeAt: Date = .distantPast
+        var pendingRenameWorkItem: DispatchWorkItem?
+        var editingItem: BrowserItem?
+        var editingRow: Int?
+        weak var editingField: NSTextField?
+        var cancelledEditing = false
+        let openWithDelegate = OpenWithNSMenuDelegate()
+
+        private static let cellID = NSUserInterfaceItemIdentifier("ColumnRowCell")
+        private static let chevronImage: NSImage? = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 9.5, weight: .semibold))
+        private static let linkImage: NSImage? = NSImage(systemSymbolName: "arrow.turn.up.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 9.5, weight: .regular))
+
+        init(_ parent: NativeColumnList) { self.parent = parent }
+
+        func numberOfRows(in tableView: NSTableView) -> Int { items.count }
+
+        func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+            guard items.indices.contains(row) else { return nil }
+            let item = items[row]
+            let cell: ColumnRowCellView
+            if let reused = tableView.makeView(withIdentifier: Self.cellID, owner: nil) as? ColumnRowCellView {
+                cell = reused
+            } else {
+                cell = ColumnRowCellView()
+                cell.identifier = Self.cellID
+            }
+
+            cell.imageView?.image = AppTheme.shared.icon(for: item.url, isDirectory: item.directory)
+            if item.tagColors.isEmpty {
+                cell.textField?.stringValue = item.name
+            } else {
+                let attr = NSMutableAttributedString(string: item.name + "  ", attributes: [.font: NSFont.systemFont(ofSize: 12.5)])
+                for color in item.tagColors.prefix(4) {
+                    attr.append(NSAttributedString(string: "●", attributes: [.foregroundColor: color.nsColor, .font: NSFont.systemFont(ofSize: 8.5)]))
+                }
+                cell.textField?.attributedStringValue = attr
+            }
+
+            if item.directory {
+                cell.trailingBadge.image = Self.chevronImage
+                cell.trailingBadge.isHidden = false
+            } else if item.link {
+                cell.trailingBadge.image = Self.linkImage
+                cell.trailingBadge.isHidden = false
+            } else {
+                cell.trailingBadge.image = nil
+                cell.trailingBadge.isHidden = true
+            }
+            cell.toolTip = item.url.path
+            return cell
+        }
+
+        func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
+            guard items.indices.contains(row) else { return nil }
+            return items[row].name
+        }
+
+        func tableViewSelectionDidChange(_ notification: Notification) {
+            guard !updating else { return }
+            notifySelectionChanged()
+        }
+
+        func notifySelectionChanged() {
+            guard let table else { return }
+            cancelPendingRename()
+            lastSelectionChangeAt = Date()
+            let chosen = table.selectedRowIndexes.compactMap { items.indices.contains($0) ? items[$0] : nil }
+            parent.onSelect(chosen)
+        }
+
+        func handleKey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
+            switch keyCode {
+            case 49: // Space
+                if let first = selectedItems.first { parent.onQuickLook(first.url) }
+            case 36: // Return
+                openSelection()
+            case 123: // Left arrow
+                parent.onFocusLeft()
+            case 124: // Right arrow
+                parent.onFocusRight()
+            case 51 where modifiers.contains(.command):
+                guard !selectedItems.isEmpty else { return }
+                if modifiers.contains(.option) {
+                    parent.onDeletePermanent(selectedItems)
+                } else {
+                    parent.onTrash(selectedItems)
+                }
+            default:
+                break
+            }
+        }
+
+        // MARK: - Inline Rename (slow second-click + context menu)
+
+        func cancelPendingRename() {
+            pendingRenameWorkItem?.cancel()
+            pendingRenameWorkItem = nil
+        }
+
+        func scheduleInlineRename(row: Int) {
+            guard editingItem == nil,
+                  Date().timeIntervalSince(lastSelectionChangeAt) >= 0.35,
+                  items.indices.contains(row) else { return }
+            cancelPendingRename()
+            let work = DispatchWorkItem { [weak self] in
+                Task { @MainActor in
+                    self?.beginInlineRename(row: row)
+                }
+            }
+            pendingRenameWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.38, execute: work)
+        }
+
+        func beginInlineRename(row: Int) {
+            guard let table,
+                  items.indices.contains(row),
+                  table.selectedRowIndexes == IndexSet(integer: row),
+                  let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? ColumnRowCellView,
+                  let field = cell.textField else { return }
+            let item = items[row]
+            editingItem = item
+            editingRow = row
+            editingField = field
+            cancelledEditing = false
+
+            field.stringValue = item.name
+            field.isEditable = true
+            field.isSelectable = true
+            field.isBezeled = true
+            field.bezelStyle = .roundedBezel
+            field.drawsBackground = true
+            field.backgroundColor = .textBackgroundColor
+            field.delegate = self
+
+            table.window?.makeFirstResponder(field)
+            if let editor = field.currentEditor() {
+                editor.selectedRange = RenameSelection.range(for: item.name, isDirectory: item.directory)
+            }
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                cancelledEditing = true
+                table?.window?.makeFirstResponder(table)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                table?.window?.makeFirstResponder(table)
+                return true
+            }
+            return false
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            guard let item = editingItem, let field = editingField else { return }
+            let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let wasCancelled = cancelledEditing
+            let row = editingRow
+
+            field.isEditable = false
+            field.isSelectable = false
+            field.isBezeled = false
+            field.drawsBackground = false
+            field.delegate = nil
+
+            editingItem = nil
+            editingRow = nil
+            editingField = nil
+            cancelledEditing = false
+
+            if !wasCancelled, !newName.isEmpty, newName != item.name {
+                parent.onCommitRename(item, newName)
+            } else if let row, let table {
+                table.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0))
+            }
+        }
+
+        // MARK: - Drag and Drop
+
+        func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
+            guard items.indices.contains(row) else { return nil }
+            return items[row].url as NSURL
+        }
+
+        func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int, proposedDropOperation: NSTableView.DropOperation) -> NSDragOperation {
+            guard !droppedURLs(info).isEmpty else { return [] }
+            tableView.setDropRow(-1, dropOperation: .on)
+            return .copy
+        }
+
+        func tableView(_ tableView: NSTableView, acceptDrop info: NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+            let urls = droppedURLs(info)
+            guard !urls.isEmpty else { return false }
+            parent.onReceiveDrop(urls)
+            return true
+        }
+
+        private func droppedURLs(_ info: NSDraggingInfo) -> [URL] {
+            (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        }
+
+        // MARK: - Context Menu & Actions
+
+        private var selectedItems: [BrowserItem] {
+            guard let table else { return [] }
+            return table.selectedRowIndexes.compactMap { items.indices.contains($0) ? items[$0] : nil }
+        }
+
+        @objc func openSelection() {
+            cancelPendingRename()
+            guard editingItem == nil else { return }
+            let chosen = selectedItems
+            guard !chosen.isEmpty else { return }
+            parent.onOpen(chosen)
+        }
+
+        @objc func previewSelection() {
+            if let first = selectedItems.first { parent.onQuickLook(first.url) }
+        }
+
+        @objc func copyPathFormatted(_ sender: NSMenuItem) {
+            guard let raw = sender.representedObject as? String, let style = PathCopyFormat(rawValue: raw) else { return }
+            parent.onCopyPath(selectedItems.map(\.url), style)
+        }
+
+        @objc func openInNewTab() {
+            if let dir = selectedItems.first, dir.directory { parent.onOpenInNewTab(dir.url) }
+        }
+
+        @objc func pinSelectedFolder() {
+            if let dir = selectedItems.first, dir.directory { parent.onPinFolder(dir.url) }
+        }
+
+        @objc func renameSelection() {
+            guard let table, table.selectedRowIndexes.count == 1, let row = table.selectedRowIndexes.first else { return }
+            beginInlineRename(row: row)
+        }
+
+        @objc func batchRenameSelection() {
+            parent.onBatchRename(selectedItems.map(\.url))
+        }
+
+        @objc func compareSelectedPair() {
+            let chosen = selectedItems
+            if chosen.count == 2 { parent.onCompareTwo(chosen[0].url, chosen[1].url) }
+        }
+
+        @objc func copySelection() { parent.onCopyFiles(selectedItems.map(\.url)) }
+        @objc func cutSelection() { parent.onCutFiles(selectedItems.map(\.url)) }
+        @objc func pasteHere() { parent.onPasteHere() }
+        @objc func duplicateSelection() { parent.onDuplicate(selectedItems.map(\.url)) }
+        @objc func copyToOtherPane() { parent.onCopyToOtherPane(selectedItems.map(\.url)) }
+        @objc func moveToOtherPane() { parent.onMoveToOtherPane(selectedItems.map(\.url)) }
+        @objc func editTagsSelection() { parent.onEditTags(selectedItems.map(\.url)) }
+        @objc func compressSelection() { parent.onCompress(selectedItems.map(\.url)) }
+        @objc func revealSelection() { DefaultFileBrowserManager.revealInAppleFinder(selectedItems.map(\.url)) }
+        @objc func trashSelection() { parent.onTrash(selectedItems) }
+        @objc func deletePermanentSelection() { parent.onDeletePermanent(selectedItems) }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            guard let table else { return }
+            if table.clickedRow >= 0 && items.indices.contains(table.clickedRow) && !table.selectedRowIndexes.contains(table.clickedRow) {
+                table.selectRowIndexes(IndexSet(integer: table.clickedRow), byExtendingSelection: false)
+            }
+            let chosen = selectedItems
+            let urls = chosen.map(\.url)
+            guard !chosen.isEmpty else {
+                let paste = NSMenuItem(title: "Paste Here", action: #selector(pasteHere), keyEquivalent: "")
+                paste.target = self
+                menu.addItem(paste)
+                return
+            }
+
+            func add(_ title: String, _ action: Selector, enabled: Bool = true) {
+                let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+                item.target = self
+                item.isEnabled = enabled
+                menu.addItem(item)
+            }
+
+            add("Open", #selector(openSelection))
+            let openWithItem = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
+            let openWithMenu = NSMenu()
+            openWithDelegate.urls = urls
+            openWithMenu.delegate = openWithDelegate
+            openWithItem.submenu = openWithMenu
+            menu.addItem(openWithItem)
+            add("Quick Look", #selector(previewSelection))
+            menu.addItem(.separator())
+
+            let copyItem = NSMenuItem(title: "Copy Path", action: nil, keyEquivalent: "")
+            let copyMenu = NSMenu()
+            for style in PathCopyFormat.allCases {
+                let sub = NSMenuItem(title: style.rawValue, action: #selector(copyPathFormatted(_:)), keyEquivalent: "")
+                sub.target = self
+                sub.representedObject = style.rawValue
+                copyMenu.addItem(sub)
+            }
+            copyItem.submenu = copyMenu
+            menu.addItem(copyItem)
+
+            if chosen.count == 1, chosen[0].directory {
+                add("Open in New Tab", #selector(openInNewTab))
+                add("Pin to Favorites…", #selector(pinSelectedFolder))
+            }
+            menu.addItem(.separator())
+
+            if chosen.count == 1 {
+                add("Rename…", #selector(renameSelection))
+            } else if chosen.count > 1 {
+                add("Batch Rename (\(chosen.count))…", #selector(batchRenameSelection))
+            }
+            if chosen.count == 2 && chosen.allSatisfy({ !$0.directory }) {
+                add("Compare Selected Files…", #selector(compareSelectedPair))
+            }
+            add("Copy", #selector(copySelection))
+            add("Cut", #selector(cutSelection))
+            add("Paste Here", #selector(pasteHere))
+            add("Duplicate…", #selector(duplicateSelection))
+            add("Copy to Other Pane", #selector(copyToOtherPane), enabled: parent.canTransfer)
+            add("Move to Other Pane…", #selector(moveToOtherPane), enabled: parent.canTransfer)
+            add("Edit Tags…", #selector(editTagsSelection))
+            add("Compress Here…", #selector(compressSelection))
+            menu.addItem(.separator())
+            add("Reveal in Finder", #selector(revealSelection))
+            menu.addItem(.separator())
+            add("Move to Trash…", #selector(trashSelection))
+            add("Delete Immediately…", #selector(deletePermanentSelection))
+            menu.autoenablesItems = false
+        }
+    }
+}
+
+private final class ColumnRowCellView: NSTableCellView {
+    let trailingBadge = NSImageView()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        let icon = NSImageView()
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        addSubview(icon)
+        self.imageView = icon
+
+        let text = NSTextField(labelWithString: "")
+        text.translatesAutoresizingMaskIntoConstraints = false
+        text.lineBreakMode = .byTruncatingTail
+        text.font = .systemFont(ofSize: 12.5)
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        addSubview(text)
+        self.textField = text
+
+        trailingBadge.translatesAutoresizingMaskIntoConstraints = false
+        trailingBadge.contentTintColor = .tertiaryLabelColor
+        trailingBadge.imageScaling = .scaleProportionallyDown
+        addSubview(trailingBadge)
+
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 17),
+            icon.heightAnchor.constraint(equalToConstant: 17),
+
+            text.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 7),
+            text.trailingAnchor.constraint(equalTo: trailingBadge.leadingAnchor, constant: -4),
+            text.centerYAnchor.constraint(equalTo: centerYAnchor),
+
+            trailingBadge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            trailingBadge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            trailingBadge.widthAnchor.constraint(equalToConstant: 11),
+            trailingBadge.heightAnchor.constraint(equalToConstant: 11)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+@MainActor
+final class ColumnTableView: NSTableView {
+    var keyAction: ((UInt16, NSEvent.ModifierFlags) -> Void)?
+    var onSecondClickSelectedName: ((Int) -> Void)?
+    var onCancelPendingRename: (() -> Void)?
+    var onReclickExistingSelection: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let clickedRow = row(at: point)
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let priorSelection = selectedRowIndexes
+        let wasAlreadyFirstResponder = (window?.firstResponder === self)
+        let wasSoleSelected =
+            event.clickCount == 1 &&
+            modifiers.isEmpty &&
+            clickedRow >= 0 &&
+            priorSelection == IndexSet(integer: clickedRow)
+
+        if event.clickCount >= 2 {
+            onCancelPendingRename?()
+        }
+
+        super.mouseDown(with: event)
+
+        if clickedRow >= 0 && selectedRowIndexes == priorSelection {
+            if wasSoleSelected && wasAlreadyFirstResponder {
+                onSecondClickSelectedName?(clickedRow)
+            } else if event.clickCount == 1 {
+                onReclickExistingSelection?()
+            }
+        }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if currentEditor() == nil {
+            let code = event.keyCode
+            if code == 49 || code == 36 || code == 123 || code == 124 || (code == 51 && event.modifierFlags.contains(.command)) {
+                keyAction?(code, event.modifierFlags)
+                return
+            }
+        }
+        super.keyDown(with: event)
     }
 }

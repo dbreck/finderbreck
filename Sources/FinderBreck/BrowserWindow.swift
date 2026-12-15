@@ -40,6 +40,12 @@ struct BrowserWindow: View {
     @State private var imageConversion: ImageConversionRequest?
     @State private var projectContext: FolderProjectContext?
 
+    @AppStorage("layout.sidebarWidth") private var sidebarWidth: Double = 220
+    @AppStorage("layout.leftModuleWidth") private var leftModuleWidth: Double = 290
+    @AppStorage("layout.rightModuleWidth") private var rightModuleWidth: Double = 310
+    @AppStorage("layout.topModuleHeight") private var topModuleHeight: Double = 220
+    @AppStorage("layout.bottomModuleHeight") private var bottomModuleHeight: Double = 240
+
     @ViewBuilder private var browserPanes: some View {
         PaneView(workspace: workspace, pane: workspace.left, isRight: false, onAction: handlePaneAction)
             .frame(minHeight: 180)
@@ -57,42 +63,39 @@ struct BrowserWindow: View {
         }
     }
 
-    @ViewBuilder private func modules(_ edge: DockEdge) -> some View {
-        let enabled = workspace.layout.modules(at: edge).filter(visible)
-        if !enabled.isEmpty {
-            let arrangement = edge.side ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            arrangement {
-                ForEach(enabled, id: \.self) { module in
-                    switch module {
-                    case .inspector:
-                        InspectorView(
-                            item: workspace.active.tab.selected.first,
-                            folderRevision: workspace.active.tab.reloadRevision,
-                            onEditTags: { tags = TagRequest(urls: [$0]) },
-                            onEditText: { textEditor = TextEditorRequest(url: $0) },
-                            onConvertImage: { imageConversion = ImageConversionRequest(urls: [$0], destination: workspace.active.tab.url) },
-                            onCopyPath: { url, fmt in workspace.copyPaths(as: fmt, urls: [url]) }
-                        )
-                    case .shelf: shelf
-                    case .terminal:
-                        ShellPanel(session: workspace.shell, directory: workspace.active.tab.url, visible: $workspace.shellVisible)
-                    }
+    private func enabledModules(at edge: DockEdge) -> [BrowserModule] {
+        workspace.layout.modules(at: edge).filter(visible)
+    }
+
+    @ViewBuilder private func modulesContent(_ edge: DockEdge, enabled: [BrowserModule]) -> some View {
+        let arrangement = edge.side ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        arrangement {
+            ForEach(enabled, id: \.self) { module in
+                switch module {
+                case .inspector:
+                    InspectorModuleHost(
+                        workspace: workspace,
+                        onEditTags: { tags = TagRequest(urls: [$0]) },
+                        onEditText: { textEditor = TextEditorRequest(url: $0) },
+                        onConvertImage: { imageConversion = ImageConversionRequest(urls: [$0], destination: workspace.active.tab.url) },
+                        onCopyPath: { url, fmt in workspace.copyPaths(as: fmt, urls: [url]) }
+                    )
+                case .shelf: shelf
+                case .terminal:
+                    ShellPanel(session: workspace.shell, directory: workspace.active.tab.url, visible: $workspace.shellVisible)
                 }
             }
-            .frame(
-                minWidth: edge.side ? 240 : nil,
-                idealWidth: edge.side ? 290 : nil,
-                maxWidth: edge.side ? 540 : nil,
-                minHeight: edge.side ? nil : enabled == [.shelf] ? 80 : 170,
-                idealHeight: edge.side ? nil : enabled == [.shelf] ? 96 : 240,
-                maxHeight: edge.side ? nil : enabled == [.shelf] ? 130 : 480
-            )
-            .clipped()
         }
+        .clipped()
     }
 
     var body: some View {
-        HSplitView {
+        let leftMods = enabledModules(at: .left)
+        let rightMods = enabledModules(at: .right)
+        let topMods = enabledModules(at: .top)
+        let bottomMods = enabledModules(at: .bottom)
+
+        HStack(spacing: 0) {
             FavoritesSidebar(
                 workspace: workspace,
                 store: favoritesStore,
@@ -107,29 +110,61 @@ struct BrowserWindow: View {
                 },
                 onImportPathFinder: { importPathFinderSidebar() }
             )
-            .frame(minWidth: 180, idealWidth: 220, maxWidth: 300)
+            .frame(width: min(340, max(170, sidebarWidth)))
+            .clipped()
 
-            modules(.left)
+            PaneSplitter(axis: .horizontal, value: $sidebarWidth, range: 170...340, invertDelta: false)
+
+            if !leftMods.isEmpty {
+                modulesContent(.left, enabled: leftMods)
+                    .frame(width: min(540, max(240, leftModuleWidth)))
+                PaneSplitter(axis: .horizontal, value: $leftModuleWidth, range: 240...540, invertDelta: false)
+            }
 
             VStack(spacing: 0) {
                 if workspace.bookmarksVisible { bookmarksBar }
                 Divider().opacity(0.4)
-                VSplitView {
-                    modules(.top)
-                    if workspace.stackedPanes {
-                        VSplitView { browserPanes }
-                    } else {
-                        HSplitView { browserPanes }
+
+                VStack(spacing: 0) {
+                    if !topMods.isEmpty {
+                        let topRange: ClosedRange<Double> = topMods == [.shelf] ? 80...150 : 140...480
+                        modulesContent(.top, enabled: topMods)
+                            .frame(height: min(topRange.upperBound, max(topRange.lowerBound, topModuleHeight)))
+                        PaneSplitter(axis: .vertical, value: $topModuleHeight, range: topRange, invertDelta: false)
                     }
-                    modules(.bottom)
+
+                    if workspace.dual {
+                        if workspace.stackedPanes {
+                            VSplitView { browserPanes }
+                        } else {
+                            HSplitView { browserPanes }
+                        }
+                    } else {
+                        PaneView(workspace: workspace, pane: workspace.left, isRight: false, onAction: handlePaneAction)
+                            .frame(minHeight: 180)
+                    }
+
+                    if !bottomMods.isEmpty {
+                        let bottomRange: ClosedRange<Double> = bottomMods == [.shelf] ? 80...150 : 140...480
+                        PaneSplitter(axis: .vertical, value: $bottomModuleHeight, range: bottomRange, invertDelta: true)
+                        modulesContent(.bottom, enabled: bottomMods)
+                            .frame(height: min(bottomRange.upperBound, max(bottomRange.lowerBound, bottomModuleHeight)))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+
                 Divider().opacity(0.4)
                 statusBar
             }
-            .frame(minWidth: 560)
+            .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
 
-            modules(.right)
+            if !rightMods.isEmpty {
+                PaneSplitter(axis: .horizontal, value: $rightModuleWidth, range: 240...540, invertDelta: true)
+                modulesContent(.right, enabled: rightMods)
+                    .frame(width: min(540, max(240, rightModuleWidth)))
+            }
         }
         .onChange(of: workspace.snapshot) { workspace.saveSession() }
         .task(id: "\(workspace.active.tab.url.path)|\(workspace.active.tab.reloadRevision)") {
@@ -670,4 +705,83 @@ struct QuickPreview: NSViewRepresentable {
         context.coordinator.revision = revision
     }
     static func dismantleNSView(_ view: QLPreviewView, coordinator: Coordinator) { view.previewItem = nil }
+}
+
+/// Isolates Inspector's observation of `workspace.active.tab.selected` so selecting files
+/// never triggers a full `BrowserWindow` body re-evaluation.
+private struct InspectorModuleHost: View {
+    let workspace: Workspace
+    let onEditTags: (URL) -> Void
+    let onEditText: (URL) -> Void
+    let onConvertImage: (URL) -> Void
+    let onCopyPath: (URL, PathCopyFormat) -> Void
+
+    var body: some View {
+        InspectorView(
+            item: workspace.active.tab.selected.first,
+            folderRevision: workspace.active.tab.reloadRevision,
+            onEditTags: onEditTags,
+            onEditText: onEditText,
+            onConvertImage: onConvertImage,
+            onCopyPath: onCopyPath
+        )
+    }
+}
+
+/// Deterministic draggable divider that avoids AppKit NSSplitView dynamic-child corruption.
+private struct PaneSplitter: View {
+    enum Axis { case horizontal, vertical }
+    let axis: Axis
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let invertDelta: Bool
+    @Bindable private var theme = AppTheme.shared
+    @State private var dragStart: Double?
+    @State private var hovering = false
+
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(dragStart != nil ? theme.accentColor.opacity(0.8) : Color.primary.opacity(hovering ? 0.24 : 0.12))
+                .frame(
+                    width: axis == .horizontal ? (dragStart != nil ? 2 : 1) : nil,
+                    height: axis == .vertical ? (dragStart != nil ? 2 : 1) : nil
+                )
+        }
+        .frame(
+            width: axis == .horizontal ? 6 : nil,
+            height: axis == .vertical ? 6 : nil
+        )
+        .frame(
+            maxWidth: axis == .vertical ? .infinity : nil,
+            maxHeight: axis == .horizontal ? .infinity : nil
+        )
+        .contentShape(Rectangle())
+        .onHover { isHovering in
+            if isHovering && !hovering {
+                hovering = true
+                (axis == .horizontal ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+            } else if !isHovering && hovering {
+                hovering = false
+                NSCursor.pop()
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { drag in
+                    if dragStart == nil { dragStart = value }
+                    let raw = axis == .horizontal ? drag.translation.width : drag.translation.height
+                    let delta = invertDelta ? -raw : raw
+                    let proposed = (dragStart ?? value) + delta
+                    value = min(range.upperBound, max(range.lowerBound, proposed))
+                }
+                .onEnded { drag in
+                    let raw = axis == .horizontal ? drag.translation.width : drag.translation.height
+                    let delta = invertDelta ? -raw : raw
+                    let proposed = (dragStart ?? value) + delta
+                    value = min(range.upperBound, max(range.lowerBound, proposed))
+                    dragStart = nil
+                }
+        )
+    }
 }

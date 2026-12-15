@@ -68,8 +68,20 @@ enum BrowserViewMode: String, CaseIterable, Codable { case list = "List", icons 
     var columnDirectories: [URL] { ColumnPath.directories(root: columnRoot ?? url, current: url) }
     func selectInColumn(_ values: [BrowserItem], directory: URL) {
         let destination = ColumnPath.destination(directory: directory, selected: values.map { ($0.url, $0.directory) })
-        if destination != url { navigate(destination) }
-        columnSelection = values; selection = Set(values.map(\.url))
+        let newSelection = Set(values.map(\.url))
+        if destination != url {
+            history.append(url)
+            future = []
+            url = destination
+            filter = ""
+            columnSelection = values
+            selection = newSelection
+            reload()
+            onNavigate?(destination)
+        } else {
+            columnSelection = values
+            selection = newSelection
+        }
     }
     var history: [URL] = []
     var future: [URL] = []
