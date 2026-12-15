@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FinderBreck: Tactile macOS File Browser for Designers &amp; Developers</title>
+  <meta name="description" content="A fast, native macOS file browser built in SwiftUI and AppKit. Physical folder tabs, collapsible favorite groups, criteria Find Files, embedded zsh terminal, and web dev tools." />
+  <meta property="og:title" content="FinderBreck for macOS" />
+  <meta property="og:description" content="Native macOS speed, physical folder tabs, collapsible favorite groups, and design-dev tools in one quiet app." />
+  <meta property="og:image" content="https://finderbreck.app/assets/hero-showcase.jpg" />
+  <meta property="og:url" content="https://finderbreck.app" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="apple-touch-icon" href="/assets/app-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/app-icon.png" alt="FinderBreck app icon" width="30" height="30" />
+        <span>FinderBreck</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#workspace">Workspace</a>
+        <a href="#superpowers">Dev &amp; Design Tools</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a class="btn btn-primary nav-cta" href="/download">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-head">
+          <h1>A tactile file browser built for how you actually work.</h1>
+          <p class="hero-sub">Native macOS speed, physical folder tabs, collapsible favorite groups, and design-dev tools in one quiet app.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/download">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download for macOS
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+              View on GitHub
+            </a>
+          </div>
+          <p class="hero-meta">macOS 14+ · Apple Silicon &amp; Intel · Built in SwiftUI &amp; AppKit</p>
+        </div>
+
+        <div class="showcase-wrap">
+          <div class="showcase-frame">
+            <img src="/assets/hero-showcase.jpg" alt="FinderBreck macOS file browser showing dark anodized chrome, physical magenta-crowned folder tabs, collapsible favorite groups, Miller columns, and the Media Inspector with color swatches" width="1600" height="900" fetchpriority="high" />
+          </div>
+          <p class="showcase-caption">Physical folder tabs, Miller columns, collapsible sidebar groups, and the Media Inspector in dark anodized chrome.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="workspace" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Daily Driver Core</span>
+          <h2>Every Finder and power-browser essential, machined down to the details.</h2>
+          <p class="lead">Built from scratch as a native macOS app with zero legacy bloat, off-main-actor directory I/O, and guarded file operations.</p>
+        </div>
+
+        <div class="feature-bands">
+          <article class="band sk-deck">
+            <div class="band-copy">
+              <h3>Collapsible Favorite Groups &amp; Custom Icons</h3>
+              <p>Create virtual sidebar groups that are not tied to any folder, then drag real folders and deep project links inside them in any order you like.</p>
+              <ul class="spec-list">
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Deep-link any nested theme or repo folder with a custom label, icon, corner badge, and accent dot</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Preserves real custom client and brand folder icons automatically</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>One-click Path Finder sidebar import, plus live Recent Folders and ejectable network volumes</span>
+                </li>
+              </ul>
+            </div>
+            <div class="band-plate sk-recessed" aria-label="Favorite organization summary">
+              <div class="plate-row sk-raised"><strong>Clients (Collapsible Group)</strong><span>Custom icon &amp; order</span></div>
+              <div class="plate-row sk-raised"><strong>Gracewater · Theme</strong><span>Deep link · paintbrush badge</span></div>
+              <div class="plate-row sk-raised"><strong>m5workhorse</strong><span>SMB Volume · Eject</span></div>
+              <div class="plate-row sk-raised"><strong>Import Path Finder Sidebar</strong><span>1-click read-only SQLite</span></div>
+            </div>
+          </article>
+
+          <article class="band band--reverse sk-deck">
+            <div class="band-copy">
+              <h3>Dual Panes, Miller Columns &amp; Physical Tabs</h3>
+              <p>Switch instantly between Icons, List, and Miller Columns. Split panes horizontally or vertically, customize List columns from the header, and jump anywhere through clickable breadcrumb dropdowns.</p>
+              <ul class="spec-list">
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Right-click any List header to toggle Size, Modified, Created, Kind, Extension, Tags, and Permissions</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Cascading Open With submenu showing Applications, Running apps, Default app, and registered handlers with icons</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Native Cmd+C, Cmd+V, Cmd+X, Opt+Cmd+V move, Move to Trash, Delete Immediately, and guarded Cmd+Z undo</span>
+                </li>
+              </ul>
+            </div>
+            <div class="band-plate sk-recessed" aria-label="Navigation capabilities">
+              <div class="plate-row sk-raised"><strong>View Modes</strong><span>⌘1 Icons · ⌘2 List · ⌘3 Columns</span></div>
+              <div class="plate-row sk-raised"><strong>Split Layouts</strong><span>Horizontal &amp; Vertical Dual Pane</span></div>
+              <div class="plate-row sk-raised"><strong>Tab Sets &amp; Multi-Window</strong><span>Independent session restore</span></div>
+              <div class="plate-row sk-raised"><strong>Finder Tag Colors</strong><span>Ordered xattr &amp; inline dots</span></div>
+            </div>
+          </article>
+
+          <article class="band sk-deck">
+            <div class="band-copy">
+              <h3>Criteria Find Files &amp; Embedded Terminal Shelf</h3>
+              <p>Press Cmd+F to build stacked search rules with Spotlight speed or deep unindexed scanning. Press Opt+Cmd+J to drop a real zsh shelf already inside your active folder.</p>
+              <ul class="spec-list">
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Dynamic + / - criteria: Name, Extension, Content, Kind, Tag, Color Label dots, Size, and Dates</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Scope pills for Current Folder, Home, Computer, Servers, and custom locations, plus Saved Searches</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Embedded SwiftTerm shell follows folder changes only when idle at a prompt, never into vim or running processes</span>
+                </li>
+              </ul>
+            </div>
+            <div class="band-plate sk-recessed" aria-label="Search and Terminal specs">
+              <div class="plate-row sk-raised"><strong>Spotlight + Deep Scan</strong><span>Fast index &amp; hidden files</span></div>
+              <div class="plate-row sk-raised"><strong>Embedded zsh Shelf</strong><span>Auto-starts in active folder</span></div>
+              <div class="plate-row sk-raised"><strong>Command Palette</strong><span>⌘K fuzzy jump &amp; actions</span></div>
+              <div class="plate-row sk-raised"><strong>External Launchers</strong><span>Cursor · VS Code · Ghostty</span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="superpowers" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Design &amp; Front-End Superpowers</span>
+          <h2>Tools you reach for twenty times a day, built right into the browser.</h2>
+          <p class="lead">Select a physical tab below to inspect each built-in workflow.</p>
+        </div>
+
+        <div class="folder-deck-wrap">
+          <div class="tab-trough" role="tablist" aria-label="Developer and design tools">
+            <button class="phys-tab" role="tab" id="tab-inspector" aria-controls="panel-inspector" aria-selected="true">Media Inspector</button>
+            <button class="phys-tab" role="tab" id="tab-images" aria-controls="panel-images" aria-selected="false">Web Image Optimizer</button>
+            <button class="phys-tab" role="tab" id="tab-paths" aria-controls="panel-paths" aria-selected="false">Copy Path (10 Formats)</button>
+            <button class="phys-tab" role="tab" id="tab-gitwp" aria-controls="panel-gitwp" aria-selected="false">Git &amp; WordPress</button>
+            <button class="phys-tab" role="tab" id="tab-engine" aria-controls="panel-engine" aria-selected="false">Safe Transfer Engine</button>
+          </div>
+
+          <div class="tab-panel-stage">
+            <div class="tab-panel" role="tabpanel" id="panel-inspector" aria-labelledby="tab-inspector">
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>Visual Media, Font &amp; Code Inspector</h3>
+                  <p>Inspect images over a real transparency checkerboard with pixel dimensions, aspect ratio, DPI, and extracted dominant palette swatches. Preview fonts as live type specimens and skim code files without launching another editor.</p>
+                  <ul class="spec-list">
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Click any extracted color swatch to copy its #HEX code directly to your clipboard</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>One-click Copy inline &lt;svg&gt; markup or data:image/svg+xml URI</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Full POSIX mode, owner/group, extended attributes, and ACL disclosure underneath</span>
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <div class="swatch-strip sk-recessed" aria-label="Interactive sample swatches">
+                    <button type="button" class="swatch-chip" data-copy="#E63080"><span class="swatch-block" style="background:#E63080"></span>E63080</button>
+                    <button type="button" class="swatch-chip" data-copy="#181A20"><span class="swatch-block" style="background:#181A20"></span>181A20</button>
+                    <button type="button" class="swatch-chip" data-copy="#38BDF8"><span class="swatch-block" style="background:#38BDF8"></span>38BDF8</button>
+                    <button type="button" class="swatch-chip" data-copy="#34D399"><span class="swatch-block" style="background:#34D399"></span>34D399</button>
+                    <button type="button" class="swatch-chip" data-copy="#F59E0B"><span class="swatch-block" style="background:#F59E0B"></span>F59E0B</button>
+                  </div>
+                  <p id="swatch-feedback" class="copy-feedback" aria-live="polite">Click a swatch above to test copying a hex code.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden>
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>Batch WebP, AVIF, HEIC, PNG &amp; JPEG Optimizer</h3>
+                  <p>Convert and resize asset batches right in place or across panes. Strips EXIF/GPS metadata automatically for clean web delivery, never upscales, and supports full queue Undo.</p>
+                  <ul class="spec-list">
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>One-click width presets: Original, 2400w, 1600w, 1200w, 800w, or custom pixel max</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Pair with kebab-case web-slug Batch Rename before uploading to WordPress or Next.js</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Select any two images to compare them with an interactive before/after visual slider</span>
+                    </li>
+                  </ul>
+                </div>
+                <div class="band-plate sk-recessed">
+                  <div class="plate-row sk-raised"><strong>Formats</strong><span>WebP · AVIF · HEIC · PNG · JPEG · TIFF</span></div>
+                  <div class="plate-row sk-raised"><strong>EXIF / GPS</strong><span>Stripped on export</span></div>
+                  <div class="plate-row sk-raised"><strong>Visual Compare</strong><span>Draggable image slider</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-paths" aria-labelledby="tab-paths" hidden>
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>Copy Any Path Format in One Click</h3>
+                  <p>Stop hand-escaping spaces or trimming home directories. Copy selected files or folders in ten developer-ready formats straight from the toolbar, context menu, or Command Palette.</p>
+                  <ul class="spec-list">
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>POSIX, Shell-Escaped, Tilde (~/), file:// URL, and Relative to nearest Git/project root</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Web-ready Markdown links, HTML &lt;img&gt;/&lt;link&gt;/&lt;script&gt; tags, and CSS url() snippets</span>
+                    </li>
+                  </ul>
+                </div>
+                <div class="band-plate sk-recessed">
+                  <div class="plate-row sk-raised"><strong>Shell Escaped</strong><span>'/Users/dev/my site/hero.png'</span></div>
+                  <div class="plate-row sk-raised"><strong>Relative</strong><span>assets/hero.png</span></div>
+                  <div class="plate-row sk-raised"><strong>HTML</strong><span>&lt;img src="assets/hero.png" /&gt;</span></div>
+                  <div class="plate-row sk-raised"><strong>CSS</strong><span>url('./assets/hero.png')</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-gitwp" aria-labelledby="tab-gitwp" hidden>
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>Live Git &amp; Local WordPress Context</h3>
+                  <p>Browse into any Git repository or Local WP site and the status bar surfaces live context without cluttering your file list.</p>
+                  <ul class="spec-list">
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Git status pill shows branch and changed count; click to inspect diffs, stage, or unstage literal paths</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Local WP pill jumps straight between site root, themes, salient-child, plugins, uploads, and logs</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Select any two text or code files for a unified diff view right inside FinderBreck</span>
+                    </li>
+                  </ul>
+                </div>
+                <div class="band-plate sk-recessed">
+                  <div class="plate-row sk-raised"><strong>Git Sheet</strong><span>Working &amp; Staged Diff · Stage · Unstage</span></div>
+                  <div class="plate-row sk-raised"><strong>WP Quick Jump</strong><span>themes · plugins · uploads · logs</span></div>
+                  <div class="plate-row sk-raised"><strong>Templates</strong><span>HTML · CSS · Markdown · TSX</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-engine" aria-labelledby="tab-engine" hidden>
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>Guarded Transfer Queue, Sync &amp; Archives</h3>
+                  <p>Every copy, move, rename, sync, permission edit, tag edit, and archive extraction runs through a serial FIFO queue with durable journaling and identity-verified Undo.</p>
+                  <ul class="spec-list">
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Native copyfile pause, resume, and cancel with per-item conflict resolution and Trash backups</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>FolderSync (Update, Mirror, Update Both with include/exclude globs), Folder Size drilldown, Duplicates, and 6 checksums</span>
+                    </li>
+                    <li>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>ZIP creation plus safe libarchive extraction for ZIP, TAR, TAR.GZ, and TAR.BZ2</span>
+                    </li>
+                  </ul>
+                </div>
+                <div class="band-plate sk-recessed">
+                  <div class="plate-row sk-raised"><strong>Transfer Queue</strong><span>Pause · Resume · Cancel · Retry</span></div>
+                  <div class="plate-row sk-raised"><strong>Archives</strong><span>ZIP · TAR · TAR.GZ · TAR.BZ2</span></div>
+                  <div class="plate-row sk-raised"><strong>Safety</strong><span>No silent overwrites · Guarded Undo</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="shortcuts" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Keyboard First</span>
+          <h2>Muscle memory from day one.</h2>
+        </div>
+
+        <div class="keycap-tray sk-recessed">
+          <div class="keycap-card sk-raised"><span>Command Palette</span><kbd class="keycap">⌘K</kbd></div>
+          <div class="keycap-card sk-raised"><span>Find Files</span><kbd class="keycap">⌘F</kbd></div>
+          <div class="keycap-card sk-raised"><span>Filter Folder</span><kbd class="keycap">⌥⌘F</kbd></div>
+          <div class="keycap-card sk-raised"><span>Terminal Shelf</span><kbd class="keycap">⌥⌘J</kbd></div>
+          <div class="keycap-card sk-raised"><span>Icons / List / Cols</span><kbd class="keycap">⌘1 2 3</kbd></div>
+          <div class="keycap-card sk-raised"><span>Toggle Dual Pane</span><kbd class="keycap">⇧⌘D</kbd></div>
+          <div class="keycap-card sk-raised"><span>Copy / Paste / Move</span><kbd class="keycap">⌘C ⌘V</kbd></div>
+          <div class="keycap-card sk-raised"><span>Trash / Delete Now</span><kbd class="keycap">⌘⌫ ⌥⌘⌫</kbd></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="container">
+        <div class="download-band sk-deck">
+          <div>
+            <h2>Download FinderBreck for macOS</h2>
+            <p>Universal macOS 14+ build signed with an Apple Developer ID certificate. Open source on GitHub.</p>
+            <div class="hero-actions" style="justify-content: flex-start;">
+              <a class="btn btn-primary" href="/download">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download DMG
+              </a>
+              <a class="btn btn-secondary" href="/download/zip">Download ZIP</a>
+              <a class="btn btn-secondary" href="https://github.com/dbreck/finderbreck/releases" target="_blank" rel="noopener">All Releases</a>
+            </div>
+          </div>
+
+          <div class="install-notes sk-recessed">
+            <h4>First-launch notes for testers</h4>
+            <ol>
+              <li>Open <code>FinderBreck.dmg</code> and drag <strong>FinderBreck</strong> into <strong>Applications</strong>.</li>
+              <li>On first launch, if macOS shows a Gatekeeper notice before notarization is enabled, go to <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong>.</li>
+              <li>For smooth access to Desktop, Documents, and Downloads without repeated prompts, grant <strong>Full Disk Access</strong> to FinderBreck in Privacy &amp; Security.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>FinderBreck · Built by Danny Breckenridge in SwiftUI &amp; AppKit</span>
+      <div class="footer-links">
+        <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/dbreck/finderbreck/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/dbreck/finderbreck/issues" target="_blank" rel="noopener">Feedback</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

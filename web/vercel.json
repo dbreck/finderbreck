@@ -1,0 +1,28 @@
+{
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/download",
+      "destination": "https://github.com/dbreck/finderbreck/releases/latest/download/FinderBreck.dmg",
+      "permanent": false
+    },
+    {
+      "source": "/download/zip",
+      "destination": "https://github.com/dbreck/finderbreck/releases/latest/download/FinderBreck-0.1.0.zip",
+      "permanent": false
+    },
+    {
+      "source": "/github",
+      "destination": "https://github.com/dbreck/finderbreck",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}
