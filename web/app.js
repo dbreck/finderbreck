@@ -52,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ============================================================
-  // 2. GSAP 3D FEATURE STORYTELLING STAGE & RIGHT-EDGE ICON RAIL
+  // 2. CONTINUOUS SILKY GSAP 3D FEATURE STAGE & GLOWING ICON RAIL
   // ============================================================
   if (typeof window.gsap === "undefined" || typeof window.ScrollTrigger === "undefined") return;
 
@@ -71,6 +71,8 @@ document.addEventListener("DOMContentLoaded", () => {
   mm.add("(min-width: 1025px) and (prefers-reduced-motion: no-preference)", () => {
     const rig = document.getElementById("monolith-rig");
     const openingTitle = document.getElementById("opening-title");
+    const titlebar = document.querySelector(".mac-titlebar");
+    const statusbar = document.querySelector(".mac-statusbar");
     const tabsLayer = document.getElementById("layer-tabs");
     const sidebarLayer = document.getElementById("layer-sidebar");
     const centerLayer = document.getElementById("layer-center");
@@ -89,22 +91,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbViewLabel = document.getElementById("tb-view-label");
     const rockerBtns = Array.from(document.querySelectorAll("#view-rocker span"));
     const liveModeBtns = Array.from(document.querySelectorAll("#live-mode-strip button"));
-    const featureCards = Array.from(document.querySelectorAll(".feature-card"));
 
-    let currentView = "columns";
-    let currentAct = 0;
+    const card1 = document.querySelector('.feature-card[data-act="1"]');
+    const card2 = document.querySelector('.feature-card[data-act="2"]');
+    const card3 = document.querySelector('.feature-card[data-act="3"]');
+    const card4 = document.querySelector('.feature-card[data-act="4"]');
+    const card5 = document.querySelector('.feature-card[data-act="5"]');
+    const allCards = [card1, card2, card3, card4, card5].filter(Boolean);
+
+    let currentViewLabel = "columns";
+    let currentRailAct = 0;
     let inRevealStage = true;
 
-    const actFocusMap = ["all", "sidebar", "tabs", "views", "terminal", "inspector"];
-    // Which side carries the editorial copy for each act (used to activate the subtle directional scrim)
-    const actCopySide = ["none", "right", "left", "left", "right", "left"];
-
-    function setViewMode(mode) {
-      if (mode === currentView) return;
-      currentView = mode;
-      viewCols?.classList.toggle("is-visible", mode === "columns");
-      viewList?.classList.toggle("is-visible", mode === "list");
-      viewDual?.classList.toggle("is-visible", mode === "dual");
+    function syncViewBadges(mode) {
+      if (mode === currentViewLabel) return;
+      currentViewLabel = mode;
       rockerBtns.forEach((b) => b.classList.toggle("is-on", b.dataset.mode === mode));
       liveModeBtns.forEach((c) => c.classList.toggle("is-on", c.dataset.mode === mode));
       if (tbViewLabel) {
@@ -112,21 +113,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    function setAct(index) {
-      if (index === currentAct) return;
-      currentAct = index;
-      rig?.setAttribute("data-focus", actFocusMap[index] || "all");
-      const side = actCopySide[index] || "none";
-      scrimLeft?.classList.toggle("is-active", side === "left");
-      scrimRight?.classList.toggle("is-active", side === "right");
-      featureCards.forEach((el) => {
-        const actNum = Number(el.getAttribute("data-act"));
-        el.classList.toggle("is-active", actNum === index);
-      });
-      if (inRevealStage) setActiveRail(`act:${index}`);
+    function syncRailAndPointer(actIdx) {
+      if (actIdx !== currentRailAct) {
+        currentRailAct = actIdx;
+        if (inRevealStage) setActiveRail(`act:${actIdx}`);
+        allCards.forEach((card) => {
+          card.classList.toggle("is-interactive", Number(card.getAttribute("data-act")) === actIdx);
+        });
+      }
     }
 
-    // Symmetrical, grounded Apple-keynote hero opening (clean breathing room below opening title)
+    // ---- Initial clean GPU states ----
     gsap.set(rig, {
       rotationX: 12,
       rotationY: 0,
@@ -136,183 +133,323 @@ document.addEventListener("DOMContentLoaded", () => {
       scale: 0.90,
       transformPerspective: 2200
     });
-    gsap.set(terminalLayer, { y: 76, z: 0, scale: 0.96, opacity: 0 });
-    gsap.set(paletteLayer, { z: 230, y: -28, scale: 0.92, opacity: 0 });
+    gsap.set([tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { "--spot": 0, opacity: 1 });
+    gsap.set([titlebar, statusbar], { opacity: 1 });
+    gsap.set([scrimLeft, scrimRight], { opacity: 0 });
+    gsap.set(allCards, { yPercent: -50, y: 28, autoAlpha: 0 });
+    gsap.set(terminalLayer, { x: 0, y: 76, z: 0, scale: 0.96, autoAlpha: 0 });
+    gsap.set(paletteLayer, { z: 230, y: -26, scale: 0.92, autoAlpha: 0 });
+    gsap.set(viewCols, { autoAlpha: 1, scale: 1, y: 0 });
+    gsap.set([viewList, viewDual], { autoAlpha: 0, scale: 1.04, y: 14 });
 
+    // Helpers for silky scrubbed editorial card entry/exit
+    function cardEnter(card, at) {
+      if (!card) return;
+      const kids = card.querySelectorAll(".act-eyebrow, h2, p, .feature-chips, .live-mode-strip");
+      master.fromTo(
+        card,
+        { yPercent: -50, y: 26, autoAlpha: 0 },
+        { yPercent: -50, y: 0, autoAlpha: 1, duration: 0.55, ease: "power2.out" },
+        at
+      );
+      master.fromTo(
+        kids,
+        { y: 12, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.45, stagger: 0.055, ease: "power2.out" },
+        at + 0.04
+      );
+    }
+
+    function cardExit(card, at) {
+      if (!card) return;
+      master.to(
+        card,
+        { yPercent: -50, y: -18, autoAlpha: 0, duration: 0.42, ease: "power2.in" },
+        at
+      );
+    }
+
+    // Total timeline = 13.4 units across 8800px scroll (~656px per unit) with velvety scrub: 1.2
     const master = gsap.timeline({
-      defaults: { ease: "power1.inOut" },
+      defaults: { ease: "sine.inOut" },
       scrollTrigger: {
         trigger: "#stage-reveal",
         start: "top top",
-        end: "+=8400",
+        end: "+=8800",
         pin: ".reveal-viewport",
-        scrub: 0.85,
+        scrub: 1.2,
         anticipatePin: 1,
         onEnter: () => {
           inRevealStage = true;
-          setActiveRail(`act:${currentAct}`);
+          setActiveRail(`act:${currentRailAct}`);
         },
         onEnterBack: () => {
           inRevealStage = true;
-          setActiveRail(`act:${currentAct}`);
+          setActiveRail(`act:${currentRailAct}`);
         },
         onLeave: () => {
           inRevealStage = false;
         },
         onUpdate: (self) => {
-          const p = self.progress;
+          const t = self.progress * 13.4;
 
-          // Act boundaries (Adaptive Views gets a huge 32% runway!)
-          if (p < 0.08) setAct(0);
-          else if (p < 0.23) setAct(1);
-          else if (p < 0.38) setAct(2);
-          else if (p < 0.70) setAct(3);
-          else if (p < 0.84) setAct(4);
-          else setAct(5);
+          // Sync glowing right-edge icon rail & pointer interactivity cleanly
+          if (t < 0.75) syncRailAndPointer(0);
+          else if (t < 2.85) syncRailAndPointer(1);
+          else if (t < 4.95) syncRailAndPointer(2);
+          else if (t < 8.65) syncRailAndPointer(3);
+          else if (t < 10.5) syncRailAndPointer(4);
+          else syncRailAndPointer(5);
 
-          // Generous Adaptive Views pacing: Zoom into Columns -> Switch & Hold List -> Switch & Hold Dual Pane
-          if (p < 0.49) setViewMode("columns");
-          else if (p < 0.60) setViewMode("list");
-          else if (p < 0.71) setViewMode("dual");
-          else setViewMode("columns");
+          // Sync view rocker & left mode badges with exact GSAP crossfade midpoints
+          if (t < 6.05) syncViewBadges("columns");
+          else if (t < 7.42) syncViewBadges("list");
+          else if (t < 8.75) syncViewBadges("dual");
+          else syncViewBadges("columns");
         }
       }
     });
 
-    // Total timeline duration = 12.0 units (maps linearly to 8400px scroll -> 700px per unit!)
+    // =========================================================================
+    // ACT 0 -> 1 (0.0 -> 2.75): HERO TO MACRO SIDEBAR (Copy RIGHT)
+    // =========================================================================
     master
-      // ========================================================
-      // ACT 0 -> 1 (0.0 -> 2.75): Hero lifts -> MACRO ZOOM into Favorites Sidebar (Copy RIGHT)
-      // ========================================================
-      .to(openingTitle, { y: -100, autoAlpha: 0, duration: 0.6, ease: "power2.in" }, 0)
+      // Opening hero glides gently upward out of frame
+      .to(openingTitle, { y: -96, autoAlpha: 0, duration: 0.65, ease: "power2.inOut" }, 0.0)
+      // Weighted camera bank + macro zoom into Left Favorites Sidebar
       .to(rig, {
         rotationX: 5,
         rotationY: 22,
-        rotationZ: 0,
+        rotationZ: 1.4,
         xPercent: 8,
         y: 0,
         scale: 1.30,
-        duration: 1.2
-      }, 0.2)
-      .to(sidebarLayer, { x: -18, z: 145, scale: 1.18, duration: 1.0 }, 0.45)
-      .to(voidGlow, { xPercent: -20, scale: 1.2, opacity: 1, duration: 1.0 }, 0.3)
-      .to(specular, { xPercent: 25, opacity: 0.8, duration: 1.0 }, 0.3)
-      // Comfortable hold in Act 1
-      .to({}, { duration: 1.1 }, 1.55)
+        duration: 1.05,
+        ease: "power2.inOut"
+      }, 0.25)
+      // Level out micro-bank softly as camera settles
+      .to(rig, { rotationZ: 0, duration: 0.45, ease: "power2.out" }, 1.1)
+      // Specular glass sheen sweeps smoothly during bank
+      .to(specular, { xPercent: 32, opacity: 0.85, duration: 1.15 }, 0.25)
+      .to(voidGlow, { xPercent: -20, scale: 1.18, opacity: 1, duration: 1.1 }, 0.25)
+      // Non-focused layers melt smoothly into studio shadow while Sidebar lifts & blooms
+      .to([titlebar, statusbar, tabsLayer, centerLayer, inspectorLayer], { opacity: 0.15, duration: 0.8 }, 0.55)
+      .to(sidebarLayer, { x: -18, z: 142, scale: 1.17, "--spot": 1, opacity: 1, duration: 0.95, ease: "power2.out" }, 0.55)
+      .to(scrimRight, { opacity: 1, duration: 0.65 }, 0.75);
 
-      // ========================================================
-      // ACT 2 (2.65 -> 4.55): MACRO ZOOM into Physical Tabs & Breadcrumbs (Copy LEFT)
-      // ========================================================
-      .to(sidebarLayer, { x: 0, z: 0, scale: 1, duration: 0.6 }, 2.65)
+    cardEnter(card1, 0.92);
+
+    // =========================================================================
+    // ACT 1 -> 2 (2.45 -> 4.85): SIDEBAR TO PHYSICAL TABS & BREADCRUMBS (Copy LEFT)
+    // =========================================================================
+    cardExit(card1, 2.35);
+
+    master
+      // Scrim clears & Sidebar smoothly seats flush back into chassis
+      .to(scrimRight, { opacity: 0, duration: 0.45 }, 2.45)
+      .to(sidebarLayer, { x: 0, z: 0, scale: 1, "--spot": 0, duration: 0.65, ease: "power2.inOut" }, 2.55)
+      // Mid-flight luminous hardware breath: chassis brightens briefly while banking right!
+      .to([titlebar, statusbar, tabsLayer, centerLayer, inspectorLayer, sidebarLayer], { opacity: 0.68, duration: 0.45 }, 2.65)
+      // Smooth sweeping arc from left to right with gentle aerodynamic bank
       .to(rig, {
         rotationX: 14,
         rotationY: -15,
+        rotationZ: -1.6,
         xPercent: 42,
-        y: 225,
+        y: 222,
         scale: 1.38,
-        duration: 1.0
-      }, 2.7)
-      .to(tabsLayer, { y: -14, z: 130, scale: 1.10, duration: 0.85 }, 2.95)
-      .to(voidGlow, { xPercent: 20, yPercent: -12, duration: 0.9 }, 2.75)
-      .to(specular, { xPercent: -18, opacity: 0.65, duration: 0.9 }, 2.75)
-      // Comfortable hold in Act 2
-      .to({}, { duration: 0.85 }, 3.7)
+        duration: 1.15,
+        ease: "power2.inOut"
+      }, 2.75)
+      .to(rig, { rotationZ: 0, duration: 0.45, ease: "power2.out" }, 3.7)
+      .to(specular, { xPercent: -28, opacity: 0.72, duration: 1.15 }, 2.75)
+      .to(voidGlow, { xPercent: 20, yPercent: -12, duration: 1.1 }, 2.75)
+      // Tabs detach forward & bloom while surroundings soften into dark studio void
+      .to([titlebar, statusbar, sidebarLayer, centerLayer, inspectorLayer], { opacity: 0.15, duration: 0.7 }, 3.25)
+      .to(tabsLayer, { y: -14, z: 128, scale: 1.10, "--spot": 1, opacity: 1, duration: 0.85, ease: "power2.out" }, 3.25)
+      .to(scrimLeft, { opacity: 1, duration: 0.6 }, 3.35);
 
-      // ========================================================
-      // ACT 3 (4.55 -> 8.40): LONG ADAPTIVE VIEWS SHOWCASE (Copy LEFT)
-      // Phase 3A (4.55 -> 5.88): Approach & zoom right into Miller Columns!
-      // Phase 3B (5.88 -> 7.20): Switch to Custom List View at peak macro zoom + slow cinematic drift!
-      // Phase 3C (7.20 -> 8.40): Switch to Dual Pane & widen slightly so both panes read cleanly!
-      // ========================================================
-      .to(tabsLayer, { y: 0, z: 0, scale: 1, duration: 0.55 }, 4.55)
+    cardEnter(card2, 3.52);
+
+    // =========================================================================
+    // ACT 2 -> 3 (4.65 -> 8.65): ADAPTIVE VIEWS (Zoom into Cols -> List -> Dual Pane, Copy LEFT)
+    // =========================================================================
+    cardExit(card2, 4.55);
+
+    master
+      // Tabs glide flush back home while camera glides down into Miller Columns
+      .to(tabsLayer, { y: 0, z: 0, scale: 1, "--spot": 0, duration: 0.6, ease: "power2.inOut" }, 4.65)
+      .to([titlebar, statusbar, tabsLayer], { opacity: 0.78, duration: 0.7 }, 4.8)
+      .to([sidebarLayer, inspectorLayer], { opacity: 0.16, duration: 0.7 }, 4.8)
       .to(rig, {
         rotationX: 6,
         rotationY: -12,
+        rotationZ: 0.8,
         xPercent: 18,
         y: 16,
         scale: 1.08,
-        duration: 0.65
-      }, 4.55)
-      // Zoom IN while holding Columns (the scroll buildup before the first switch!)
+        duration: 0.85,
+        ease: "power2.inOut"
+      }, 4.7)
+      .to(rig, { rotationZ: 0, duration: 0.35, ease: "power2.out" }, 5.35)
+      .to(centerLayer, { opacity: 1, "--spot": 1, duration: 0.7 }, 4.85)
+      .to(voidGlow, { xPercent: 14, yPercent: 0, duration: 0.9 }, 4.8);
+
+    cardEnter(card3, 5.15);
+
+    master
+      // PHASE 3A (5.2 -> 6.0): Slow, tactile macro zoom into Miller Columns before switching
       .to(rig, {
         rotationX: 3,
         rotationY: -8,
         xPercent: 19,
         y: 12,
-        scale: 1.32,
-        duration: 0.85
-      }, 5.1)
-      .to(centerLayer, { z: 82, duration: 0.8 }, 5.1)
-      // Peak macro drift during List View (5.88 -> 7.20)
+        scale: 1.31,
+        duration: 0.95,
+        ease: "sine.inOut"
+      }, 5.25)
+      .to(centerLayer, { z: 80, duration: 0.9, ease: "sine.inOut" }, 5.25)
+
+      // PHASE 3B (5.88 -> 7.25): LIQUID DEPTH CROSS-MORPH: Columns -> List View
+      .to(viewCols, { autoAlpha: 0, scale: 0.95, y: -14, duration: 0.42, ease: "power2.inOut" }, 5.88)
+      .fromTo(
+        viewList,
+        { autoAlpha: 0, scale: 1.05, y: 14 },
+        { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: "power2.out" },
+        5.96
+      )
+      // Gentle cinematic drift while holding Custom List View
       .to(rig, {
         rotationX: 2,
         rotationY: -4,
-        scale: 1.36,
-        duration: 1.2
-      }, 5.95)
-      // Smooth pull to frame Dual Pane (7.20 -> 8.40)
+        scale: 1.35,
+        duration: 1.15,
+        ease: "sine.inOut"
+      }, 6.1)
+      .to(specular, { xPercent: 12, opacity: 0.65, duration: 1.1 }, 6.1)
+
+      // PHASE 3C (7.25 -> 8.55): LIQUID DEPTH CROSS-MORPH: List View -> Dual Pane
+      .to(viewList, { autoAlpha: 0, scale: 0.95, y: -14, duration: 0.42, ease: "power2.inOut" }, 7.25)
+      .fromTo(
+        viewDual,
+        { autoAlpha: 0, scale: 1.05, y: 14 },
+        { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: "power2.out" },
+        7.33
+      )
+      // Smooth glide out slightly to frame both Dual Pane halves cleanly
       .to(rig, {
         rotationX: 4,
         rotationY: -9,
         xPercent: 18,
         scale: 1.24,
-        duration: 0.85
-      }, 7.2)
-      .to({}, { duration: 0.4 }, 8.0)
+        duration: 0.95,
+        ease: "sine.inOut"
+      }, 7.3);
 
-      // ========================================================
-      // ACT 4 (8.40 -> 10.10): MACRO ZOOM LEFT -> Terminal Shelf & Floating ⌘K (Copy RIGHT)
-      // ========================================================
-      .to(centerLayer, { z: 0, duration: 0.5 }, 8.4)
+    // =========================================================================
+    // ACT 3 -> 4 (8.45 -> 10.45): ADAPTIVE VIEWS TO TERMINAL & ⌘K (Copy RIGHT)
+    // =========================================================================
+    cardExit(card3, 8.35);
+
+    master
+      .to(scrimLeft, { opacity: 0, duration: 0.45 }, 8.45)
+      .to(centerLayer, { z: 0, "--spot": 0, duration: 0.65, ease: "power2.inOut" }, 8.5)
+      // Seamlessly reset Dual Pane back to Columns mid-flight during the sweep
+      .to(viewDual, { autoAlpha: 0, scale: 0.96, duration: 0.35 }, 8.65)
+      .to(viewCols, { autoAlpha: 1, scale: 1, y: 0, duration: 0.35 }, 8.75)
+      // Sweep LEFT with soft bank & specular flash
       .to(rig, {
         rotationX: 9,
         rotationY: 13,
+        rotationZ: 1.5,
         xPercent: -4,
         y: -18,
         scale: 1.06,
-        duration: 0.8
-      }, 8.45)
-      .to(voidGlow, { xPercent: -18, yPercent: 6, duration: 0.8 }, 8.45)
-      .to(terminalLayer, { x: 24, y: 0, z: 96, scale: 1.0, opacity: 1, duration: 0.5 }, 8.55)
-      .to(paletteLayer, { z: 175, y: -10, scale: 1.10, opacity: 1, duration: 0.45 }, 8.65)
-      // Comfortable hold in Act 4
-      .to({}, { duration: 0.9 }, 9.2)
+        duration: 1.1,
+        ease: "power2.inOut"
+      }, 8.6)
+      .to(rig, { rotationZ: 0, duration: 0.45, ease: "power2.out" }, 9.45)
+      .to(specular, { xPercent: 28, opacity: 0.8, duration: 1.05 }, 8.6)
+      .to(voidGlow, { xPercent: -18, yPercent: 6, duration: 1.05 }, 8.6)
+      .to([titlebar, tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { opacity: 0.22, duration: 0.7 }, 8.85)
+      // Terminal slides smoothly up from bottom deck, then ⌘K Palette descends smoothly in Z-space
+      .to(terminalLayer, { x: 24, y: 0, z: 96, scale: 1.0, autoAlpha: 1, duration: 0.65, ease: "power2.out" }, 8.95)
+      .to(paletteLayer, { z: 175, y: -10, scale: 1.10, autoAlpha: 1, duration: 0.6, ease: "power2.out" }, 9.15)
+      .to(scrimRight, { opacity: 1, duration: 0.55 }, 9.15);
 
-      // ========================================================
-      // ACT 5 (10.10 -> 12.0): MACRO ZOOM RIGHT -> Media & Design Inspector + 3D Swatches (Copy LEFT)
-      // ========================================================
-      .to(paletteLayer, { z: 230, y: -26, opacity: 0, duration: 0.4 }, 10.1)
-      .to(terminalLayer, { x: 0, y: 74, z: 0, opacity: 0, duration: 0.4 }, 10.1)
+    cardEnter(card4, 9.32);
+
+    // =========================================================================
+    // ACT 4 -> 5 (10.35 -> 12.25): TERMINAL & ⌘K TO MEDIA INSPECTOR (Copy LEFT)
+    // =========================================================================
+    cardExit(card4, 10.25);
+
+    master
+      .to(scrimRight, { opacity: 0, duration: 0.45 }, 10.35)
+      .to(paletteLayer, { z: 230, y: -28, scale: 0.94, autoAlpha: 0, duration: 0.5, ease: "power2.in" }, 10.35)
+      .to(terminalLayer, { x: 0, y: 74, z: 0, scale: 0.96, autoAlpha: 0, duration: 0.5, ease: "power2.in" }, 10.4)
+      // Mid-flight hardware breath during sweep back to Right
+      .to([titlebar, statusbar, tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { opacity: 0.65, duration: 0.45 }, 10.5)
       .to(rig, {
         rotationX: 5,
         rotationY: -21,
+        rotationZ: -1.6,
         xPercent: -14,
         y: -26,
         scale: 1.24,
-        duration: 0.85
-      }, 10.2)
-      .to(voidGlow, { xPercent: 18, yPercent: 0, duration: 0.85 }, 10.2)
-      .to(inspectorLayer, { x: 4, z: 132, scale: 1.13, duration: 0.75 }, 10.45)
-      .to(swatches, { z: (i) => 46 + i * 16, y: (i) => -3 - i * 1.5, stagger: 0.05, duration: 0.65 }, 10.65)
-      // Hold Act 5 cleanly before unpinning into Built-In Tools below
-      .to({}, { duration: 0.7 }, 11.3);
+        duration: 1.15,
+        ease: "power2.inOut"
+      }, 10.55)
+      .to(rig, { rotationZ: 0, duration: 0.45, ease: "power2.out" }, 11.45)
+      .to(specular, { xPercent: -24, opacity: 0.72, duration: 1.1 }, 10.55)
+      .to(voidGlow, { xPercent: 18, yPercent: 0, duration: 1.1 }, 10.55)
+      // Media Inspector lifts forward & blooms while swatches cascade gently in 3D Z-space
+      .to([titlebar, statusbar, tabsLayer, sidebarLayer, centerLayer], { opacity: 0.14, duration: 0.7 }, 10.95)
+      .to(inspectorLayer, { x: 4, z: 132, scale: 1.13, "--spot": 1, opacity: 1, duration: 0.85, ease: "power2.out" }, 10.95)
+      .to(swatches, { z: (i) => 46 + i * 16, y: (i) => -3 - i * 1.5, stagger: 0.055, duration: 0.7, ease: "power2.out" }, 11.15)
+      .to(scrimLeft, { opacity: 1, duration: 0.55 }, 11.1);
 
-    // Helper to jump smoothly to any normalized progress inside the pinned 3D stage
-    function scrollToStageProgress(progress) {
+    cardEnter(card5, 11.25);
+
+    // =========================================================================
+    // FINALE CURTAIN CLOSE (12.35 -> 13.4): Smooth tuck-in before unpinning into Built-In Tools
+    // =========================================================================
+    cardExit(card5, 12.35);
+
+    master
+      .to(scrimLeft, { opacity: 0, duration: 0.45 }, 12.4)
+      .to(swatches, { z: 0, y: 0, stagger: 0.03, duration: 0.5, ease: "power2.inOut" }, 12.45)
+      .to(inspectorLayer, { x: 0, z: 0, scale: 1, "--spot": 0, duration: 0.7, ease: "power2.inOut" }, 12.5)
+      .to([titlebar, statusbar, tabsLayer, sidebarLayer, centerLayer, inspectorLayer], { opacity: 1, duration: 0.7 }, 12.55)
+      .to(rig, {
+        rotationX: 5,
+        rotationY: 0,
+        rotationZ: 0,
+        xPercent: 0,
+        y: 0,
+        scale: 0.90,
+        duration: 0.85,
+        ease: "power2.inOut"
+      }, 12.55)
+      .to(voidGlow, { xPercent: 0, yPercent: 0, scale: 1, duration: 0.85 }, 12.55);
+
+    // Smooth jump helper to any timeline unit (0..13.4)
+    function scrollToTimelineUnit(unit) {
       const st = master.scrollTrigger;
       if (!st) return;
-      const scrollTarget = st.start + (st.end - st.start) * progress;
+      const p = Math.max(0, Math.min(1, unit / 13.4));
+      const scrollTarget = st.start + (st.end - st.start) * p;
       window.scrollTo({ top: scrollTarget, behavior: "smooth" });
     }
 
-    // Clickable right-edge glowing rail nodes
-    const actProgressTargets = [0.0, 0.16, 0.31, 0.46, 0.78, 0.95];
+    // Clickable right-edge glowing icon rail nodes (land squarely at each settled sweet spot!)
+    const actUnitTargets = [0.0, 1.7, 4.1, 5.7, 9.85, 11.9];
     railNodes.forEach((node) => {
       node.addEventListener("click", () => {
         const target = node.getAttribute("data-rail") || "";
         if (target.startsWith("act:")) {
           const idx = Number(target.split(":")[1]);
-          if (!Number.isNaN(idx)) scrollToStageProgress(actProgressTargets[idx] ?? 0);
+          if (!Number.isNaN(idx)) scrollToTimelineUnit(actUnitTargets[idx] ?? 0);
         } else if (target.startsWith("section:")) {
           const id = target.split(":")[1];
           const el = document.getElementById(id);
@@ -321,13 +458,13 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    // Clickable Adaptive Views mode pills jump right to Columns / List / Dual Pane beats!
-    const modeTargets = { columns: 0.45, list: 0.55, dual: 0.66 };
+    // Clickable Adaptive Views mode pills jump cleanly to Columns / List / Dual Pane sweet spots
+    const modeUnitTargets = { columns: 5.7, list: 6.75, dual: 8.05 };
     liveModeBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         const mode = btn.dataset.mode;
-        if (mode && modeTargets[mode] !== undefined) {
-          scrollToStageProgress(modeTargets[mode]);
+        if (mode && modeUnitTargets[mode] !== undefined) {
+          scrollToTimelineUnit(modeUnitTargets[mode]);
         }
       });
     });
