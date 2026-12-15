@@ -41,17 +41,25 @@ struct PaneView: View {
             editingPath = true
             pathFieldFocused = true
         }
-        .sheet(item: Binding(get: { quickLook.map(PreviewTarget.init) }, set: { quickLook = $0?.url })) { target in
-            VStack {
-                QuickPreview(url: target.url, revision: String(pane.tab.reloadRevision))
-                    .frame(minWidth: 740, minHeight: 540)
-                HStack {
-                    Text(target.url.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Button("Open") { NSWorkspace.shared.open(target.url); quickLook = nil }
-                    Button("Done") { quickLook = nil }.keyboardShortcut(.cancelAction)
+        .onChange(of: quickLook) { _, newURL in
+            if let url = newURL {
+                QuickLookWindowController.shared.show(url: url, revision: String(pane.tab.reloadRevision)) {
+                    if quickLook == url { quickLook = nil }
                 }
-            }.padding()
+            } else {
+                QuickLookWindowController.shared.close()
+            }
+        }
+        .onChange(of: pane.tab.selection) { _, newSelection in
+            guard quickLook != nil else { return }
+            if let first = newSelection.first {
+                quickLook = first
+                QuickLookWindowController.shared.updateIfVisible(url: first, revision: String(pane.tab.reloadRevision))
+            }
+        }
+        .onChange(of: pane.tab.reloadRevision) {
+            guard let url = quickLook else { return }
+            QuickLookWindowController.shared.updateIfVisible(url: url, revision: String(pane.tab.reloadRevision))
         }
     }
 
@@ -476,6 +484,10 @@ struct PaneContents: View {
     var onAction: ((PaneAction) -> Void)?
     @Bindable private var theme = AppTheme.shared
     @FocusState private var filterFocused: Bool
+    @State private var editingIconURL: URL?
+    @State private var lastIconSelectedURL: URL?
+    @State private var lastIconSelectedAt: Date = .distantPast
+    @State private var pendingIconRenameTask: Task<Void, Never>?
 
     private func userSetting<Value>(_ keyPath: ReferenceWritableKeyPath<BrowserTab, Value>) -> Binding<Value> {
         Binding(get: { tab[keyPath: keyPath] }, set: { activate(); tab[keyPath: keyPath] = $0 })
@@ -599,6 +611,7 @@ struct PaneContents: View {
             receive: { workspace.transfer($0, to: tab.url, move: false) },
             copyPath: { urls, format in workspace.copyPaths(as: format, urls: urls) },
             rename: { item in workspace.renameSingleItem(item) },
+            commitRename: { item, newName in workspace.performRename(item: item, to: newName) },
             duplicate: { urls in workspace.transferReview = TransferRequest(sources: urls, destination: tab.url, move: false, policy: .keepBoth) },
             trash: { workspace.trashSelection() },
             deletePermanent: { workspace.deleteSelectionPermanently() },
@@ -617,14 +630,32 @@ struct PaneContents: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 14) {
                 ForEach(tab.visible) { item in
                     let isSelected = tab.selection.contains(item.url)
+                    let isEditing = editingIconURL == item.url
                     VStack(spacing: 6) {
                         FileIcon(url: item.url, size: 54, isDirectory: item.directory)
-                        HStack(spacing: 4) {
-                            TagDotsView(colors: item.tagColors, dotSize: 6)
-                            Text(item.name)
-                                .font(.system(size: 11.5))
-                                .lineLimit(2)
-                                .multilineTextAlignment(.center)
+                        if isEditing {
+                            InlineRenameField(
+                                initialName: item.name,
+                                isDirectory: item.directory,
+                                alignment: .center,
+                                fontSize: 11.5,
+                                onCommit: { newName in
+                                    editingIconURL = nil
+                                    workspace.performRename(item: item, to: newName)
+                                },
+                                onCancel: {
+                                    editingIconURL = nil
+                                }
+                            )
+                            .frame(height: 22)
+                        } else {
+                            HStack(spacing: 4) {
+                                TagDotsView(colors: item.tagColors, dotSize: 6)
+                                Text(item.name)
+                                    .font(.system(size: 11.5))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -634,13 +665,32 @@ struct PaneContents: View {
                         RoundedRectangle(cornerRadius: 8)
                             .stroke(isSelected ? theme.accentColor.opacity(0.7) : .clear, lineWidth: 1)
                     )
-                    .onTapGesture(count: 2) { activate(); workspace.open(item) }
+                    .onTapGesture(count: 2) {
+                        pendingIconRenameTask?.cancel()
+                        pendingIconRenameTask = nil
+                        guard editingIconURL != item.url else { return }
+                        activate(); workspace.open(item)
+                    }
                     .onTapGesture {
                         activate()
-                        if NSEvent.modifierFlags.contains(.command) {
+                        let flags = NSEvent.modifierFlags
+                        if flags.contains(.command) {
+                            pendingIconRenameTask?.cancel()
+                            editingIconURL = nil
                             if tab.selection.contains(item.url) { tab.selection.remove(item.url) } else { tab.selection.insert(item.url) }
+                        } else if tab.selection == [item.url] && lastIconSelectedURL == item.url && Date().timeIntervalSince(lastIconSelectedAt) >= 0.35 && editingIconURL == nil {
+                            pendingIconRenameTask?.cancel()
+                            pendingIconRenameTask = Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(380))
+                                guard !Task.isCancelled, tab.selection == [item.url] else { return }
+                                editingIconURL = item.url
+                            }
                         } else {
+                            pendingIconRenameTask?.cancel()
+                            if editingIconURL != item.url { editingIconURL = nil }
                             tab.selection = [item.url]
+                            lastIconSelectedURL = item.url
+                            lastIconSelectedAt = Date()
                         }
                     }
                     .onDrag { NSItemProvider(object: item.url as NSURL) }
@@ -651,6 +701,15 @@ struct PaneContents: View {
                 }
             }
             .padding(14)
+        }
+        .onChange(of: tab.selection) { _, newSelection in
+            if let editing = editingIconURL, newSelection != [editing] {
+                editingIconURL = nil
+            }
+            if newSelection.count != 1 {
+                pendingIconRenameTask?.cancel()
+                lastIconSelectedURL = nil
+            }
         }
     }
 
@@ -673,7 +732,14 @@ struct PaneContents: View {
         }
         Divider()
         if targets.count == 1 {
-            Button("Rename…") { workspace.renameSingleItem(item) }
+            Button("Rename…") {
+                if tab.viewMode == .icons {
+                    tab.selection = [item.url]
+                    editingIconURL = item.url
+                } else {
+                    workspace.renameSingleItem(item)
+                }
+            }
         } else {
             Button("Batch Rename (\(targets.count))…") { onAction?(.batchRename(urls)) }
         }

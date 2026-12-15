@@ -278,11 +278,12 @@ struct SearchSheet: View {
         .onChange(of: scope) {
             if scope == .computer || scope == .home { useSpotlight = true }
         }
-        .sheet(item: Binding(get: { previewURL.map(PreviewTarget.init) }, set: { previewURL = $0?.url })) { target in
-            VStack {
-                QuickPreview(url: target.url, revision: "search").frame(minWidth: 700, minHeight: 500)
-                Button("Done") { previewURL = nil }.keyboardShortcut(.cancelAction)
-            }.padding()
+        .onChange(of: previewURL) { _, newURL in
+            if let url = newURL {
+                QuickLookWindowController.shared.show(url: url, revision: "search") {
+                    if previewURL == url { previewURL = nil }
+                }
+            }
         }
     }
 

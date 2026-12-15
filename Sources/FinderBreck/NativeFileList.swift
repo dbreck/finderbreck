@@ -23,6 +23,7 @@ struct NativeFileList: NSViewRepresentable {
     let receive: ([URL]) -> Void
     var copyPath: (([URL], PathCopyFormat) -> Void)? = nil
     var rename: ((BrowserItem) -> Void)? = nil
+    var commitRename: ((BrowserItem, String) -> Void)? = nil
     var duplicate: (([URL]) -> Void)? = nil
     var trash: (() -> Void)? = nil
     var deletePermanent: (() -> Void)? = nil
@@ -74,6 +75,12 @@ struct NativeFileList: NSViewRepresentable {
             }
         }
         table.activated = activate
+        table.onSecondClickSelectedName = { [weak coordinator = context.coordinator] row in
+            coordinator?.scheduleInlineRename(row: row)
+        }
+        table.onCancelPendingRename = { [weak coordinator = context.coordinator] in
+            coordinator?.cancelPendingRename()
+        }
         let menu = NSMenu(); menu.delegate = context.coordinator; table.menu = menu
         scroll.documentView = table; context.coordinator.table = table
         return scroll
@@ -106,7 +113,7 @@ struct NativeFileList: NSViewRepresentable {
         if table.selectedRowIndexes != indexes { table.selectRowIndexes(indexes, byExtendingSelection: false) }
     }
 
-    @MainActor final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    @MainActor final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
         var parent: NativeFileList
         weak var table: FileTable?
         var rows: [BrowserListRow] = []
@@ -115,6 +122,12 @@ struct NativeFileList: NSViewRepresentable {
         var themeKey = ""
         var signatures: [String] = []
         var updating = false
+        var lastSelectionChangeAt: Date = .distantPast
+        var pendingRenameWorkItem: DispatchWorkItem?
+        var editingItem: BrowserItem?
+        var editingRow: Int?
+        weak var editingField: NSTextField?
+        var cancelledEditing = false
         let openWithDelegate = OpenWithNSMenuDelegate()
         let headerMenuDelegate = ColumnHeaderMenuDelegate()
         init(_ parent: NativeFileList) { self.parent = parent }
@@ -213,8 +226,104 @@ struct NativeFileList: NSViewRepresentable {
         }
         func tableViewSelectionDidChange(_ notification: Notification) {
             guard !updating, let table else { return }
+            cancelPendingRename()
+            lastSelectionChangeAt = Date()
             parent.activate()
             parent.selection = Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].item?.url : nil })
+        }
+
+        func cancelPendingRename() {
+            pendingRenameWorkItem?.cancel()
+            pendingRenameWorkItem = nil
+        }
+
+        func scheduleInlineRename(row: Int) {
+            guard editingItem == nil,
+                  Date().timeIntervalSince(lastSelectionChangeAt) >= 0.35,
+                  rows.indices.contains(row),
+                  rows[row].item != nil else { return }
+            cancelPendingRename()
+            let work = DispatchWorkItem { [weak self] in
+                Task { @MainActor in
+                    self?.beginInlineRename(row: row)
+                }
+            }
+            pendingRenameWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.38, execute: work)
+        }
+
+        func beginInlineRename(row: Int) {
+            guard let table,
+                  rows.indices.contains(row),
+                  let item = rows[row].item,
+                  table.selectedRowIndexes == IndexSet(integer: row) else { return }
+            let nameColIdx = table.column(withIdentifier: .init("Name"))
+            guard nameColIdx >= 0,
+                  let cell = table.view(atColumn: nameColIdx, row: row, makeIfNecessary: false) as? NSTableCellView,
+                  let field = cell.textField else {
+                parent.rename?(item)
+                return
+            }
+            editingItem = item
+            editingRow = row
+            editingField = field
+            cancelledEditing = false
+            field.stringValue = item.name
+            field.isEditable = true
+            field.isSelectable = true
+            field.isBezeled = true
+            field.bezelStyle = .roundedBezel
+            field.drawsBackground = true
+            field.backgroundColor = .textBackgroundColor
+            field.delegate = self
+            table.window?.makeFirstResponder(field)
+            if let editor = field.currentEditor() {
+                editor.selectedRange = RenameSelection.range(for: item.name, isDirectory: item.directory)
+            }
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                cancelledEditing = true
+                table?.window?.makeFirstResponder(table)
+                return true
+            }
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                table?.window?.makeFirstResponder(table)
+                return true
+            }
+            return false
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            guard let item = editingItem, let field = editingField else { return }
+            let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let wasCancelled = cancelledEditing
+            let row = editingRow
+
+            field.isEditable = false
+            field.isSelectable = false
+            field.isBezeled = false
+            field.drawsBackground = false
+            field.delegate = nil
+
+            editingItem = nil
+            editingRow = nil
+            editingField = nil
+            cancelledEditing = false
+
+            if !wasCancelled, !newName.isEmpty, newName != item.name {
+                if let commit = parent.commitRename {
+                    commit(item, newName)
+                } else {
+                    parent.rename?(item)
+                }
+            } else if let row, let table {
+                let nameColIdx = table.column(withIdentifier: .init("Name"))
+                if nameColIdx >= 0 {
+                    table.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: nameColIdx))
+                }
+            }
         }
         func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
             guard rows.indices.contains(row) else { return nil }
@@ -240,13 +349,19 @@ struct NativeFileList: NSViewRepresentable {
             NSPasteboard.general.writeObjects(urls.map { $0 as NSURL })
         }
         @objc func pasteHere() { parent.pasteHere?() }
-        @objc func openSelection() { parent.activate(); for item in selected { parent.open(item) } }
+        @objc func openSelection() { cancelPendingRename(); parent.activate(); for item in selected { parent.open(item) } }
         @objc func openWithSelection() { parent.openWith?(selected.map(\.url)) }
         @objc func previewSelection() { if let item = selected.first { parent.preview(item.url) } }
         @objc func collectSelection() { parent.collect(selected.map(\.url)) }
         @objc func transferSelection() { parent.transfer(selected.map(\.url)) }
         @objc func moveTransferSelection() { parent.moveTransfer?(selected.map(\.url)) }
-        @objc func renameSelection() { if let item = selected.first { parent.rename?(item) } }
+        @objc func renameSelection() {
+            guard let table, table.selectedRowIndexes.count == 1, let row = table.selectedRowIndexes.first else {
+                if let item = selected.first { parent.rename?(item) }
+                return
+            }
+            beginInlineRename(row: row)
+        }
         @objc func duplicateSelection() { parent.duplicate?(selected.map(\.url)) }
         @objc func editTagsSelection() { parent.editTags?(selected.map(\.url)) }
         @objc func compressSelection() { parent.compress?(selected.map(\.url)) }
@@ -355,11 +470,37 @@ struct NativeFileList: NSViewRepresentable {
 @MainActor final class FileTable: NSTableView {
     var keyAction: ((UInt16, NSEvent.ModifierFlags) -> Void)?
     var activated: (() -> Void)?
+    var onSecondClickSelectedName: ((Int) -> Void)?
+    var onCancelPendingRename: (() -> Void)?
+
     override func mouseDown(with event: NSEvent) {
-        activated?(); super.mouseDown(with: event)
+        activated?()
+        let point = convert(event.locationInWindow, from: nil)
+        let clickedRow = row(at: point)
+        let clickedCol = column(at: point)
+        let nameCol = column(withIdentifier: .init("Name"))
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let wasSoleSelectedName =
+            event.clickCount == 1 &&
+            modifiers.isEmpty &&
+            clickedRow >= 0 &&
+            clickedCol == nameCol &&
+            selectedRowIndexes == IndexSet(integer: clickedRow)
+
+        if event.clickCount >= 2 {
+            onCancelPendingRename?()
+        }
+
+        super.mouseDown(with: event)
+
+        if wasSoleSelectedName && selectedRowIndexes == IndexSet(integer: clickedRow) {
+            onSecondClickSelectedName?(clickedRow)
+        }
     }
+
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 49 || event.keyCode == 36 || (event.keyCode == 51 && event.modifierFlags.contains(.command)) {
+        if currentEditor() == nil,
+           event.keyCode == 49 || event.keyCode == 36 || (event.keyCode == 51 && event.modifierFlags.contains(.command)) {
             keyAction?(event.keyCode, event.modifierFlags)
         } else {
             super.keyDown(with: event)

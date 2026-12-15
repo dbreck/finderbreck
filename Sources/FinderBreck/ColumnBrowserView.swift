@@ -89,6 +89,10 @@ private struct BrowserColumnContents: View {
     private var persistedWidth: CGFloat { tab.columnWidth(for: directory) }
     @State private var dragStartWidth: CGFloat?
     @State private var liveWidth: CGFloat?
+    @State private var editingItemURL: URL?
+    @State private var lastSelectedURL: URL?
+    @State private var lastSelectedAt: Date = .distantPast
+    @State private var pendingRenameTask: Task<Void, Never>?
     private var width: CGFloat { liveWidth ?? persistedWidth }
 
     private var selectedIDs: Set<URL> {
@@ -103,6 +107,18 @@ private struct BrowserColumnContents: View {
     private var selection: Binding<Set<URL>> {
         Binding(get: { selectedIDs }, set: { ids in
             activate(); focusedDirectory.wrappedValue = directory
+            if ids.count == 1, let only = ids.first {
+                if lastSelectedURL != only {
+                    pendingRenameTask?.cancel()
+                    if editingItemURL != only { editingItemURL = nil }
+                    lastSelectedURL = only
+                    lastSelectedAt = Date()
+                }
+            } else {
+                pendingRenameTask?.cancel()
+                editingItemURL = nil
+                lastSelectedURL = nil
+            }
             tab.selectInColumn(listing.visible.filter { ids.contains($0.url) }, directory: directory)
         })
     }
@@ -149,19 +165,42 @@ private struct BrowserColumnContents: View {
                     List(listing.visible, selection: selection) { item in
                         HStack(spacing: 7) {
                             FileIcon(url: item.url, size: 17, isDirectory: item.directory)
-                            Text(item.name)
-                                .font(.system(size: 12.5))
-                                .lineLimit(1)
+                            if editingItemURL == item.url {
+                                InlineRenameField(
+                                    initialName: item.name,
+                                    isDirectory: item.directory,
+                                    fontSize: 12.5,
+                                    onCommit: { newName in
+                                        editingItemURL = nil
+                                        workspace.performRename(item: item, to: newName)
+                                    },
+                                    onCancel: {
+                                        editingItemURL = nil
+                                    }
+                                )
+                                .frame(height: 20)
+                            } else {
+                                Text(item.name)
+                                    .font(.system(size: 12.5))
+                                    .lineLimit(1)
+                                    .simultaneousGesture(
+                                        TapGesture(count: 1).onEnded {
+                                            handleFilenameClick(for: item)
+                                        }
+                                    )
+                            }
                             Spacer(minLength: 4)
-                            TagDotsView(colors: item.tagColors, dotSize: 6.5)
-                            if item.directory {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundStyle(.tertiary)
-                            } else if item.link {
-                                Image(systemName: "arrow.turn.up.right")
-                                    .font(.system(size: 9.5))
-                                    .foregroundStyle(.tertiary)
+                            if editingItemURL != item.url {
+                                TagDotsView(colors: item.tagColors, dotSize: 6.5)
+                                if item.directory {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                        .foregroundStyle(.tertiary)
+                                } else if item.link {
+                                    Image(systemName: "arrow.turn.up.right")
+                                        .font(.system(size: 9.5))
+                                        .foregroundStyle(.tertiary)
+                                }
                             }
                         }
                         .padding(.vertical, theme.density == .compact ? 0 : 2)
@@ -199,7 +238,10 @@ private struct BrowserColumnContents: View {
                         }
                         Divider()
                         if items.count == 1, let only = items.first {
-                            Button("Rename…") { workspace.renameSingleItem(only) }
+                            Button("Rename…") {
+                                pendingRenameTask?.cancel()
+                                editingItemURL = only.url
+                            }
                         } else if items.count > 1 {
                             Button("Batch Rename (\(items.count))…") { onAction?(.batchRename(urls)) }
                         }
@@ -226,14 +268,22 @@ private struct BrowserColumnContents: View {
                             workspace.deleteSelectionPermanently()
                         }
                     } primaryAction: { ids in open(ids) }
-                    .onKeyPress(.space) { quickLook = selectedIDs.first; return .handled }
-                    .onKeyPress(.return) { open(selectedIDs); return .handled }
+                    .onKeyPress(.space) {
+                        guard editingItemURL == nil else { return .ignored }
+                        quickLook = selectedIDs.first; return .handled
+                    }
+                    .onKeyPress(.return) {
+                        guard editingItemURL == nil else { return .ignored }
+                        open(selectedIDs); return .handled
+                    }
                     .onKeyPress(.rightArrow) {
+                        guard editingItemURL == nil else { return .ignored }
                         let paths = tab.columnDirectories
                         guard let index = paths.firstIndex(of: directory), paths.indices.contains(index + 1) else { return .ignored }
                         focusedDirectory.wrappedValue = paths[index + 1]; return .handled
                     }
                     .onKeyPress(.leftArrow) {
+                        guard editingItemURL == nil else { return .ignored }
                         let paths = tab.columnDirectories
                         guard let index = paths.firstIndex(of: directory), index > 0 else { return .ignored }
                         focusedDirectory.wrappedValue = paths[index - 1]; return .handled
@@ -307,7 +357,28 @@ private struct BrowserColumnContents: View {
         if hiddenChanged { listing.reload() }
     }
 
+    private func handleFilenameClick(for item: BrowserItem) {
+        let flags = NSEvent.modifierFlags
+        guard !flags.contains(.command), !flags.contains(.shift) else { return }
+        guard editingItemURL == nil else { return }
+        guard selectedIDs == [item.url], lastSelectedURL == item.url else {
+            lastSelectedURL = item.url
+            lastSelectedAt = Date()
+            return
+        }
+        guard Date().timeIntervalSince(lastSelectedAt) >= 0.35 else { return }
+        pendingRenameTask?.cancel()
+        pendingRenameTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(380))
+            guard !Task.isCancelled, selectedIDs == [item.url], editingItemURL == nil else { return }
+            editingItemURL = item.url
+        }
+    }
+
     private func open(_ ids: Set<URL>) {
+        pendingRenameTask?.cancel()
+        pendingRenameTask = nil
+        guard editingItemURL == nil else { return }
         activate()
         let items = listing.visible.filter { ids.contains($0.url) }
         if let item = items.first, items.count == 1, item.directory {

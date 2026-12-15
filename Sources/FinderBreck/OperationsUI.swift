@@ -62,6 +62,17 @@ extension Workspace {
             message = error.localizedDescription
         }
     }
+    func performRename(item: BrowserItem, to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != item.name else { return }
+        let plan = OperationPlan(operations: [.rename(source: item.url, newName: trimmed)])
+        do {
+            try plan.validate()
+            run(plan, label: "Rename")
+        } catch {
+            message = error.localizedDescription
+        }
+    }
     func renameSingleItem(_ item: BrowserItem) {
         let alert = NSAlert()
         alert.messageText = "Rename “\(item.name)”"
@@ -72,16 +83,11 @@ extension Workspace {
         alert.addButton(withTitle: "Rename")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !newName.isEmpty, newName != item.name else { return }
-        let plan = OperationPlan(operations: [.rename(source: item.url, newName: newName)])
-        do {
-            try plan.validate()
-            run(plan, label: "Rename")
-        } catch {
-            message = error.localizedDescription
+        DispatchQueue.main.async {
+            field.currentEditor()?.selectedRange = RenameSelection.range(for: item.name, isDirectory: item.directory)
         }
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        performRename(item: item, to: field.stringValue)
     }
     func createFileFromTemplate(name: String, contents: String) {
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else {

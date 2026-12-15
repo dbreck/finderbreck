@@ -198,11 +198,12 @@ struct BrowserWindow: View {
         .sheet(isPresented: $showTrash) { TrashSheet(workspace: workspace) }
         .sheet(item: $fileCompare) { FileDiffSheet(request: $0) }
         .sheet(isPresented: $showPresets) { WorkspacePresetsSheet(workspace: workspace) }
-        .sheet(item: $toolbarPreview) { target in
-            VStack {
-                QuickPreview(url: target.url, revision: String(workspace.active.tab.reloadRevision)).frame(minWidth: 740, minHeight: 540)
-                Button("Done") { toolbarPreview = nil }.keyboardShortcut(.cancelAction)
-            }.padding()
+        .onChange(of: toolbarPreview?.url) { _, newURL in
+            if let url = newURL {
+                QuickLookWindowController.shared.show(url: url, revision: String(workspace.active.tab.reloadRevision)) {
+                    if toolbarPreview?.url == url { toolbarPreview = nil }
+                }
+            }
         }
         .sheet(item: $workspace.transferReview) { TransferReviewSheet(workspace: workspace, request: $0) }
         .sheet(isPresented: $showQueue) { TransferQueueSheet(queue: workspace.transfers) }
