@@ -2,3 +2,6 @@
 build/
 .DS_Store
 .swiftpm/
+.vercel/
+.env.local
+.playwright-mcp/
