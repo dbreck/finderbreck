@@ -20,13 +20,12 @@
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="/">
-        <img src="/assets/app-icon.png" alt="FinderBreck app icon" width="28" height="28" />
+        <img src="/assets/app-icon.png" alt="FinderBreck app icon" width="24" height="24" />
         <span>FinderBreck</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#cinema">Overview</a>
-        <a href="#architecture">Architecture</a>
-        <a href="#superpowers">Tools</a>
+        <a href="#stage-reveal">Reveal</a>
+        <a href="#specs">Specs</a>
         <a href="#shortcuts">Shortcuts</a>
         <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub</a>
       </nav>
@@ -35,242 +34,374 @@
   </header>
 
   <main>
-    <!-- ACT 0: Opening Monolith -->
-    <section class="hero">
-      <div class="container hero-inner">
-        <h1>Files, machined.</h1>
-        <p class="hero-sub">A native macOS file browser with physical folder tabs, collapsible favorite groups, and built-in design and dev tools.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="/download">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Download for macOS
-          </a>
-          <a class="btn btn-secondary" href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-            GitHub
-          </a>
-        </div>
-        <p class="hero-meta">macOS 14+ · Universal Apple Silicon &amp; Intel · SwiftUI &amp; AppKit</p>
-      </div>
-    </section>
+    <!-- Frameless 3D Mac-Studio-Style Product Reveal (Pinned & Scrubbed across 6 Acts) -->
+    <!-- Brand exception to clearph-taste div-UI rule: Danny explicitly requested a frameless 3D exploded/morphing software reveal modeled on apple.com/mac-studio -->
+    <section id="stage-reveal" class="reveal-track" aria-label="FinderBreck 3D product reveal">
+      <div class="reveal-viewport">
+        <!-- Studio void lighting that shifts with scroll -->
+        <div class="void-glow void-glow--primary" id="void-glow" aria-hidden="true"></div>
+        <div class="void-floor" aria-hidden="true"></div>
 
-    <!-- ACT 1: Pinned 3D Apple-Launch Scroller -->
-    <section id="cinema" class="cinema-section" aria-label="Interactive 3D product tour">
-      <div class="cinema-stage">
-        <div class="cinema-ambient" aria-hidden="true"></div>
-
-        <!-- 3D Perspective Viewport -->
-        <div class="stage-perspective">
-          <div class="stage-rig" id="stage-rig">
-            <div class="hardware-slab">
-              <div class="hardware-sheen" id="hardware-sheen" aria-hidden="true"></div>
-              <img
-                src="/assets/hero-showcase.jpg"
-                alt="FinderBreck macOS file browser showing dark anodized chrome, physical magenta-crowned folder tabs, collapsible favorite groups, Miller columns, and the Media Inspector"
-                width="1600"
-                height="900"
-                fetchpriority="high"
-              />
-              <div class="hardware-edge" aria-hidden="true"></div>
-            </div>
+        <!-- Opening Keynote Title (fades & drifts up as 3D monolith unfolds) -->
+        <div class="opening-title" id="opening-title">
+          <p class="opening-kicker">FinderBreck for macOS</p>
+          <h1>Files, machined.</h1>
+          <div class="opening-actions">
+            <a class="btn btn-primary" href="/download">Download for macOS</a>
+            <a class="btn btn-ghost" href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">View on GitHub</a>
           </div>
         </div>
 
-        <!-- Choreographed Floating Copy Beats (synced to 3D camera angles) -->
-        <div class="container cinema-overlay">
-          <div class="beat-stack">
-            <article class="cinema-beat is-active" data-beat="0">
-              <span class="beat-kicker">Precision Workspace</span>
-              <h2>Built for speed. Machined for clarity.</h2>
-              <p>Dual horizontal or vertical panes, physical folder tabs, Miller columns, customizable List columns, and native Cmd+C / Cmd+V / Cmd+Z workflows.</p>
-            </article>
+        <!-- True 3D World Space (Zero Container Box) -->
+        <div class="scene-3d" id="scene-3d">
+          <div class="monolith-rig" id="monolith-rig">
 
-            <article class="cinema-beat" data-beat="1">
-              <span class="beat-kicker">Favorites Sidebar</span>
-              <h2>Collapsible groups you control completely.</h2>
-              <p>Create virtual sidebar headings not tied to any folder. Arrange real folders and deep project links in any order, customize icons and badges, or import your Path Finder sidebar in one click.</p>
-            </article>
-
-            <article class="cinema-beat" data-beat="2">
-              <span class="beat-kicker">Find &amp; Terminal</span>
-              <h2>Criteria search and zsh right inside the window.</h2>
-              <p>Press Cmd+F for stacked Spotlight or Deep Scan criteria rules. Press Opt+Cmd+J to drop an embedded SwiftTerm shell already inside your active folder.</p>
-            </article>
-
-            <article class="cinema-beat" data-beat="3">
-              <span class="beat-kicker">Design &amp; Front-End Inspector</span>
-              <h2>Dimensions, hex swatches, and WebP.</h2>
-              <p>Preview images on a transparency checkerboard, click extracted swatches to copy #HEX, inspect fonts and code, and batch convert to WebP, AVIF, or HEIC.</p>
-            </article>
-          </div>
-
-          <div class="cinema-rail" aria-hidden="true">
-            <span class="rail-dot is-active" data-dot="0"></span>
-            <span class="rail-dot" data-dot="1"></span>
-            <span class="rail-dot" data-dot="2"></span>
-            <span class="rail-dot" data-dot="3"></span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ACT 2: 3D Depth Architecture Stack -->
-    <section id="architecture" class="section arch-section">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-label">Architecture</span>
-          <h2>Native down to the metal.</h2>
-          <p class="lead">No Electron shell, no WebView lag, no legacy plugin weight. Three clean native layers keep the interface calm and predictable.</p>
-        </div>
-
-        <div class="arch-grid" id="arch-stack">
-          <article class="arch-plate sk-deck" data-depth="0">
-            <div class="arch-top">
-              <span class="arch-tag">Interface Layer</span>
-              <span class="arch-metric">0.0% idle CPU</span>
-            </div>
-            <h3>SwiftUI &amp; AppKit</h3>
-            <p>Native NSTableView list browsing with right-click column toggles, cascading Open With submenus, Quick Look previews, and multi-window frame restoration.</p>
-          </article>
-
-          <article class="arch-plate sk-deck" data-depth="1">
-            <div class="arch-top">
-              <span class="arch-tag">Execution Layer</span>
-              <span class="arch-metric">117 tests passing</span>
-            </div>
-            <h3>Guarded FIFO Transfer Queue</h3>
-            <p>Serial job queue with durable local journaling, per-item conflict resolution, Trash backups before replacement, and identity-verified Undo and Redo.</p>
-          </article>
-
-          <article class="arch-plate sk-deck" data-depth="2">
-            <div class="arch-top">
-              <span class="arch-tag">Systems Layer</span>
-              <span class="arch-metric">Universal arm64 + x86_64</span>
-            </div>
-            <h3>C copyfile &amp; libarchive</h3>
-            <p>Callback-driven native copy pause, resume, and cancel alongside safe ZIP, TAR, TAR.GZ, and TAR.BZ2 extraction with path, link, and byte-limit guards.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ACT 3: Sleek Interactive Physical Folder Tab Deck -->
-    <section id="superpowers" class="section">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-label">Built-In Tools</span>
-          <h2>Everything a designer or front-end developer reaches for daily.</h2>
-        </div>
-
-        <div class="folder-deck-wrap">
-          <div class="tab-trough" role="tablist" aria-label="Built-in tools">
-            <button class="phys-tab" role="tab" id="tab-inspector" aria-controls="panel-inspector" aria-selected="true">Media Inspector</button>
-            <button class="phys-tab" role="tab" id="tab-images" aria-controls="panel-images" aria-selected="false">Image Optimizer</button>
-            <button class="phys-tab" role="tab" id="tab-paths" aria-controls="panel-paths" aria-selected="false">Copy Path</button>
-            <button class="phys-tab" role="tab" id="tab-gitwp" aria-controls="panel-gitwp" aria-selected="false">Git &amp; WordPress</button>
-            <button class="phys-tab" role="tab" id="tab-sync" aria-controls="panel-sync" aria-selected="false">Sync &amp; Analysis</button>
-          </div>
-
-          <div class="tab-panel-stage">
-            <div class="tab-panel" role="tabpanel" id="panel-inspector" aria-labelledby="tab-inspector">
-              <div class="tab-panel-grid">
-                <div>
-                  <h3>Visual Media, Font &amp; Code Inspector</h3>
-                  <p>Inspect raster images and SVGs over a real transparency checkerboard with dimensions, aspect ratio, DPI, and dominant color swatches. Preview font specimens and read source files inline.</p>
-                  <ul class="spec-list">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Click any extracted palette swatch to copy #HEX straight to clipboard</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>One-click Copy inline &lt;svg&gt; markup or data:image/svg+xml URI</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Full POSIX mode, owner/group, extended attributes, and ACL readouts</span></li>
-                  </ul>
-                </div>
-                <div>
-                  <div class="swatch-strip sk-recessed" aria-label="Interactive sample swatches">
-                    <button type="button" class="swatch-chip" data-copy="#E63080"><span class="swatch-block" style="background:#E63080"></span>E63080</button>
-                    <button type="button" class="swatch-chip" data-copy="#15171C"><span class="swatch-block" style="background:#15171C"></span>15171C</button>
-                    <button type="button" class="swatch-chip" data-copy="#38BDF8"><span class="swatch-block" style="background:#38BDF8"></span>38BDF8</button>
-                    <button type="button" class="swatch-chip" data-copy="#34D399"><span class="swatch-block" style="background:#34D399"></span>34D399</button>
-                    <button type="button" class="swatch-chip" data-copy="#F59E0B"><span class="swatch-block" style="background:#F59E0B"></span>F59E0B</button>
+            <!-- LAYER -1: Machined Chassis Backplate (C Core / Systems Layer, revealed during 3D Explode) -->
+            <div class="layer-3d layer-backplate" id="layer-backplate" aria-hidden="true">
+              <div class="backplate-inner">
+                <div class="backplate-grid">
+                  <div class="core-chip">
+                    <span class="chip-label">ENGINE</span>
+                    <strong>Guarded FIFO Queue</strong>
+                    <span>Durable Journal · Verified Undo</span>
                   </div>
-                  <p id="swatch-feedback" class="copy-feedback" aria-live="polite">Click a swatch to copy its hex value.</p>
+                  <div class="core-chip">
+                    <span class="chip-label">NATIVE C</span>
+                    <strong>copyfile + libarchive</strong>
+                    <span>Pause · Resume · ZIP · TAR.GZ</span>
+                  </div>
+                  <div class="core-chip">
+                    <span class="chip-label">RUNTIME</span>
+                    <strong>Universal Binary</strong>
+                    <span>arm64 + x86_64 · 0.0% Idle CPU</span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="tab-panel" role="tabpanel" id="panel-images" aria-labelledby="tab-images" hidden>
-              <div class="tab-panel-grid">
-                <div>
-                  <h3>Batch WebP, AVIF, HEIC, PNG &amp; JPEG Optimizer</h3>
-                  <p>Convert and downscale images in place or across panes. Strips EXIF/GPS metadata automatically for clean web delivery and preserves originals with queue Undo.</p>
-                  <ul class="spec-list">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Web width presets: Original, 2400w, 1600w, 1200w, 800w, or custom pixel cap</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Pair with kebab-case web-slug Batch Rename for clean upload names</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Select any two images to compare them with a draggable before/after slider</span></li>
-                  </ul>
+            <!-- LAYER 0: Main Window Base Chassis -->
+            <div class="layer-3d layer-chassis" id="layer-chassis">
+              <div class="chassis-specular" id="chassis-specular" aria-hidden="true"></div>
+
+              <!-- Title / Toolbar Strip -->
+              <div class="mac-titlebar">
+                <div class="traffic-lights" aria-hidden="true">
+                  <span class="tl tl-r"></span>
+                  <span class="tl tl-y"></span>
+                  <span class="tl tl-g"></span>
                 </div>
-                <div class="spec-plate sk-recessed">
-                  <div class="plate-row"><strong>Output Formats</strong><span>WebP · AVIF · HEIC · PNG · JPEG · TIFF</span></div>
-                  <div class="plate-row"><strong>Metadata</strong><span>EXIF &amp; GPS stripped on export</span></div>
-                  <div class="plate-row"><strong>Visual Diff</strong><span>Interactive before/after image slider</span></div>
+                <div class="mac-toolbar-pills">
+                  <span class="tb-pill">Back / Forward</span>
+                  <span class="tb-pill tb-pill--active" id="tb-view-label">Columns</span>
+                  <span class="tb-pill">Dual Pane</span>
+                  <span class="tb-pill">Copy Path</span>
+                  <span class="tb-pill">Find ⌘F</span>
+                  <span class="tb-pill">Terminal ⌥⌘J</span>
+                  <span class="tb-pill">Convert</span>
                 </div>
+              </div>
+
+              <!-- LAYER +1: Physical Folder Tab Bar & Breadcrumb Deck (Detaches upward + forward in Z) -->
+              <div class="layer-3d layer-tabs" id="layer-tabs">
+                <div class="fb-tab-trough">
+                  <div class="fb-ptab fb-ptab--active">
+                    <span class="fb-folder-dot"></span>
+                    <span>salient-child</span>
+                  </div>
+                  <div class="fb-ptab">
+                    <span class="fb-folder-dot fb-folder-dot--dim"></span>
+                    <span>brand-assets</span>
+                  </div>
+                  <div class="fb-ptab">
+                    <span class="fb-folder-dot fb-folder-dot--dim"></span>
+                    <span>components</span>
+                  </div>
+                  <div class="fb-ptab-plus">+</div>
+                </div>
+                <div class="fb-breadcrumb-deck">
+                  <span class="fb-crumb">Macintosh HD</span>
+                  <span class="fb-chev">&rsaquo;</span>
+                  <span class="fb-crumb">Sites</span>
+                  <span class="fb-chev">&rsaquo;</span>
+                  <span class="fb-crumb">gracewater</span>
+                  <span class="fb-chev">&rsaquo;</span>
+                  <span class="fb-crumb">themes</span>
+                  <span class="fb-chev">&rsaquo;</span>
+                  <span class="fb-crumb fb-crumb--active">salient-child</span>
+                  <div class="fb-view-rocker" id="view-rocker">
+                    <span data-mode="columns" class="is-on">Cols</span>
+                    <span data-mode="list">List</span>
+                    <span data-mode="dual">Dual</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Main 3-Column Body -->
+              <div class="mac-body">
+                <!-- LAYER +2: Collapsible Favorites Sidebar (Detaches left + forward in Z) -->
+                <aside class="layer-3d layer-sidebar" id="layer-sidebar" aria-label="Sidebar preview">
+                  <div class="sb-section-head">
+                    <span class="sb-chev">▾</span>
+                    <span class="sb-gicon sb-gicon--pink"></span>
+                    <span>Projects</span>
+                  </div>
+                  <div class="sb-item">tablex-site</div>
+                  <div class="sb-item">finderbreck</div>
+
+                  <div class="sb-section-head">
+                    <span class="sb-chev">▾</span>
+                    <span class="sb-gicon sb-gicon--cyan"></span>
+                    <span>Clients</span>
+                  </div>
+                  <div class="sb-item">Clients</div>
+                  <div class="sb-item">Gracewater</div>
+                  <div class="sb-item">Mira Mar</div>
+
+                  <div class="sb-section-head">
+                    <span class="sb-chev">▾</span>
+                    <span class="sb-gicon sb-gicon--green"></span>
+                    <span>Sites &amp; Themes</span>
+                  </div>
+                  <div class="sb-item sb-item--active">Gracewater · Theme</div>
+                  <div class="sb-item">Mira Mar · Theme</div>
+
+                  <div class="sb-section-head sb-section-head--muted">
+                    <span class="sb-chev">▾</span>
+                    <span>Devices</span>
+                  </div>
+                  <div class="sb-item sb-item--vol"><span>Macintosh HD</span></div>
+                  <div class="sb-item sb-item--vol"><span>m5workhorse</span><span class="sb-eject">⏏</span></div>
+                </aside>
+
+                <!-- CENTER STAGE: Live Component-Switching View Deck (Morphs Columns -> List -> Dual Pane!) -->
+                <div class="layer-3d layer-center" id="layer-center">
+                  <!-- MODE A: Miller Columns -->
+                  <div class="view-pane view-columns is-visible" id="view-columns">
+                    <div class="mcol">
+                      <div class="mcol-head"><span>themes</span><span class="mcol-count">4</span></div>
+                      <div class="mrow"><span class="mf"></span><span>salient</span><span class="marr">&rsaquo;</span></div>
+                      <div class="mrow mrow--sel"><span class="mf"></span><span>salient-child</span><span class="marr">&rsaquo;</span></div>
+                      <div class="mrow"><span class="mf"></span><span>twentytwentyfive</span><span class="marr">&rsaquo;</span></div>
+                      <div class="mrow"><span class="md"></span><span>index.php</span></div>
+                    </div>
+                    <div class="mcol">
+                      <div class="mcol-head"><span>salient-child</span><span class="mcol-count">14</span></div>
+                      <div class="mrow mrow--sel"><span class="mf"></span><span>assets</span><span class="mtag mtag--green"></span><span class="marr">&rsaquo;</span></div>
+                      <div class="mrow"><span class="mf"></span><span>css</span><span class="mtag mtag--cyan"></span><span class="marr">&rsaquo;</span></div>
+                      <div class="mrow"><span class="mf"></span><span>js</span><span class="marr">&rsaquo;</span></div>
+                      <div class="mrow"><span class="md"></span><span>functions.php</span><span class="mtag mtag--pink"></span></div>
+                      <div class="mrow"><span class="md"></span><span>style.css</span></div>
+                      <div class="mrow"><span class="md"></span><span>theme.json</span></div>
+                    </div>
+                    <div class="mcol">
+                      <div class="mcol-head"><span>assets</span><span class="mcol-count">9</span></div>
+                      <div class="mrow mrow--focus"><span class="mi"></span><span>hero-banner.png</span></div>
+                      <div class="mrow"><span class="mi"></span><span>hero-banner.webp</span></div>
+                      <div class="mrow"><span class="mi"></span><span>brand-mark.svg</span></div>
+                      <div class="mrow"><span class="md"></span><span>Geist.woff2</span></div>
+                      <div class="mrow"><span class="md"></span><span>tokens.css</span></div>
+                    </div>
+                  </div>
+
+                  <!-- MODE B: Custom List View -->
+                  <div class="view-pane view-list" id="view-list" aria-hidden="true">
+                    <div class="mlist-head">
+                      <span>Name</span>
+                      <span>Size</span>
+                      <span>Modified</span>
+                      <span>Tags</span>
+                      <span>Perms</span>
+                    </div>
+                    <div class="mlist-row mlist-row--focus">
+                      <span><i class="mi"></i>hero-banner.png</span>
+                      <span>1.2 MB</span>
+                      <span>Today, 10:25</span>
+                      <span><i class="mtag mtag--pink"></i>Hero</span>
+                      <span>0644</span>
+                    </div>
+                    <div class="mlist-row">
+                      <span><i class="mi"></i>hero-banner.webp</span>
+                      <span>184 KB</span>
+                      <span>Today, 10:26</span>
+                      <span><i class="mtag mtag--green"></i>Web</span>
+                      <span>0644</span>
+                    </div>
+                    <div class="mlist-row">
+                      <span><i class="mi"></i>brand-mark.svg</span>
+                      <span>6.4 KB</span>
+                      <span>Yesterday</span>
+                      <span><i class="mtag mtag--cyan"></i>Brand</span>
+                      <span>0644</span>
+                    </div>
+                    <div class="mlist-row">
+                      <span><i class="md"></i>functions.php</span>
+                      <span>18.2 KB</span>
+                      <span>Today, 09:40</span>
+                      <span><i class="mtag mtag--amber"></i>WP</span>
+                      <span>0644</span>
+                    </div>
+                    <div class="mlist-row">
+                      <span><i class="md"></i>style.css</span>
+                      <span>42.8 KB</span>
+                      <span>Today, 09:12</span>
+                      <span>—</span>
+                      <span>0644</span>
+                    </div>
+                  </div>
+
+                  <!-- MODE C: Dual Pane Sync & Split -->
+                  <div class="view-pane view-dual" id="view-dual" aria-hidden="true">
+                    <div class="dual-half">
+                      <div class="dual-bar"><span>LEFT · salient-child/assets</span><span class="dual-badge">ACTIVE</span></div>
+                      <div class="mrow mrow--focus"><span class="mi"></span><span>hero-banner.webp</span></div>
+                      <div class="mrow"><span class="mi"></span><span>brand-mark.svg</span></div>
+                      <div class="mrow"><span class="md"></span><span>style.css</span></div>
+                      <div class="mrow"><span class="md"></span><span>functions.php</span></div>
+                    </div>
+                    <div class="dual-half">
+                      <div class="dual-bar"><span>RIGHT · production-deploy/themes</span><span class="dual-badge dual-badge--dim">SYNC</span></div>
+                      <div class="mrow"><span class="mi"></span><span>hero-banner.png</span><span class="sync-pill">Newer</span></div>
+                      <div class="mrow"><span class="mi"></span><span>brand-mark.svg</span><span class="sync-pill sync-pill--ok">Same</span></div>
+                      <div class="mrow"><span class="md"></span><span>style.css</span><span class="sync-pill">Modified</span></div>
+                      <div class="mrow"><span class="md"></span><span>functions.php</span><span class="sync-pill sync-pill--ok">Same</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- LAYER +3: Media Inspector + 3D Pop-Out Hex Swatches (Detaches right + forward in Z) -->
+                <aside class="layer-3d layer-inspector" id="layer-inspector" aria-label="Media Inspector preview">
+                  <div class="insp-preview">
+                    <img src="/assets/hero-showcase.jpg" alt="" />
+                  </div>
+                  <div class="insp-title">hero-banner.png</div>
+                  <div class="insp-meta">1920 &times; 1080 px &middot; 16:9 &middot; Display P3</div>
+                  <div class="insp-swatches" id="insp-swatches">
+                    <div class="insp-swatch" data-swatch="0" style="--sw:#E63080"><span></span><em>E63080</em></div>
+                    <div class="insp-swatch" data-swatch="1" style="--sw:#15171C"><span></span><em>15171C</em></div>
+                    <div class="insp-swatch" data-swatch="2" style="--sw:#38BDF8"><span></span><em>38BDF8</em></div>
+                    <div class="insp-swatch" data-swatch="3" style="--sw:#34D399"><span></span><em>34D399</em></div>
+                    <div class="insp-swatch" data-swatch="4" style="--sw:#F59E0B"><span></span><em>F59E0B</em></div>
+                  </div>
+                  <div class="insp-actions">
+                    <span>Optimize WebP</span>
+                    <span>Copy Path</span>
+                  </div>
+                </aside>
+              </div>
+
+              <!-- Status Bar -->
+              <div class="mac-statusbar">
+                <span class="sb-led"></span>
+                <span>853.2 GB available</span>
+                <span class="sb-pill">main &middot; 3</span>
+                <span class="sb-pill">WP &middot; gracewater</span>
+                <span class="sb-spacer"></span>
+                <kbd class="sb-key">⌘K</kbd>
               </div>
             </div>
 
-            <div class="tab-panel" role="tabpanel" id="panel-paths" aria-labelledby="tab-paths" hidden>
-              <div class="tab-panel-grid">
-                <div>
-                  <h3>Ten Path Formats, One Click</h3>
-                  <p>Copy selected files or directories in the exact syntax your terminal, editor, stylesheet, or markdown document expects.</p>
-                  <ul class="spec-list">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>POSIX, Shell-Escaped, Tilde (~/), file:// URL, Filename, and Stem</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Relative to nearest Git or project root, Markdown link, HTML tag, and CSS url()</span></li>
-                  </ul>
-                </div>
-                <div class="spec-plate sk-recessed">
-                  <div class="plate-row"><strong>Shell Escaped</strong><span>'/Users/dev/my site/hero.png'</span></div>
-                  <div class="plate-row"><strong>Relative</strong><span>assets/hero.png</span></div>
-                  <div class="plate-row"><strong>HTML</strong><span>&lt;img src="assets/hero.png" /&gt;</span></div>
-                  <div class="plate-row"><strong>CSS</strong><span>url('./assets/hero.png')</span></div>
-                </div>
+            <!-- LAYER +4: Embedded zsh Terminal Shelf (Slides out from bottom edge in 3D Z-space) -->
+            <div class="layer-3d layer-terminal" id="layer-terminal" aria-hidden="true">
+              <div class="term-bar">
+                <span class="term-title">zsh &middot; ~/Sites/gracewater/app/public/wp-content/themes/salient-child</span>
+                <span class="term-follow">Follow folder: Idle-safe</span>
+              </div>
+              <div class="term-body">
+                <div><span class="t-prompt">salient-child %</span> git status -sb</div>
+                <div class="t-out">## main...origin/main</div>
+                <div class="t-mod">&nbsp;M assets/hero-banner.webp</div>
+                <div class="t-add">?? css/tactile-chrome.css</div>
+                <div><span class="t-prompt">salient-child %</span> <span class="t-cursor"></span></div>
               </div>
             </div>
 
-            <div class="tab-panel" role="tabpanel" id="panel-gitwp" aria-labelledby="tab-gitwp" hidden>
-              <div class="tab-panel-grid">
-                <div>
-                  <h3>Ambient Git &amp; Local WordPress Awareness</h3>
-                  <p>The status bar quietly detects Git repositories and Local WP sites, giving you one-click access to diffs, staging, and nested theme folders.</p>
-                  <ul class="spec-list">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Git pill shows branch and changed count; click for Working/Staged diff, Stage, and Unstage</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>WP quick-jump menu hops between site root, themes, salient-child, plugins, uploads, and logs</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Select any two text or code files for a unified diff view</span></li>
-                  </ul>
-                </div>
-                <div class="spec-plate sk-recessed">
-                  <div class="plate-row"><strong>Git Actions</strong><span>Working &amp; Staged Diff · Stage · Unstage</span></div>
-                  <div class="plate-row"><strong>WordPress</strong><span>Instant theme &amp; uploads jumps</span></div>
-                  <div class="plate-row"><strong>Templates</strong><span>HTML · CSS · Markdown · TSX</span></div>
-                </div>
+            <!-- LAYER +5: Command Palette ⌘K (Materializes 160px ABOVE the window in true 3D space!) -->
+            <div class="layer-3d layer-palette" id="layer-palette" aria-hidden="true">
+              <div class="pal-input">
+                <span class="pal-mag"></span>
+                <span>optimize webp</span>
+                <kbd>⌘K</kbd>
+              </div>
+              <div class="pal-rows">
+                <div class="pal-row pal-row--active"><strong>Optimize / Convert Images…</strong><span>WebP · AVIF · HEIC</span></div>
+                <div class="pal-row"><strong>Gracewater · Theme</strong><span>~/Sites/gracewater/…/salient-child</span></div>
+                <div class="pal-row"><strong>Copy Path: Relative to Project</strong><span>assets/hero-banner.png</span></div>
               </div>
             </div>
 
-            <div class="tab-panel" role="tabpanel" id="panel-sync" aria-labelledby="tab-sync" hidden>
-              <div class="tab-panel-grid">
-                <div>
-                  <h3>FolderSync, Size Browser, Duplicates &amp; Checksums</h3>
-                  <p>Compare dual panes by metadata or file content, synchronize with include/exclude globs, drill into folder sizes by logical or allocated bytes, and verify six checksum algorithms in one pass.</p>
-                  <ul class="spec-list">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>One-way Update, Mirror, and two-way Update Both with Trash-backed replacement</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>MD5, SHA-1, SHA-224, SHA-256, SHA-384, and SHA-512 with pasted hash comparison</span></li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Built-in UTF-8 Text Editor, Hex Editor, Ordinary POSIX Permissions, and Process Viewer</span></li>
-                  </ul>
-                </div>
-                <div class="spec-plate sk-recessed">
-                  <div class="plate-row"><strong>FolderSync</strong><span>Update · Mirror · Update Both</span></div>
-                  <div class="plate-row"><strong>Analysis</strong><span>Folder Size · SHA-256 Duplicates</span></div>
-                  <div class="plate-row"><strong>Editors</strong><span>UTF-8 Text (1 MiB) · Hex (64 KiB)</span></div>
-                </div>
-              </div>
-            </div>
+          </div>
+        </div>
+
+        <!-- Floating Apple-Keynote Act Callouts -->
+        <div class="act-scrim" aria-hidden="true"></div>
+        <div class="act-copy-wrap">
+          <div class="act-copy" data-act="1">
+            <span class="act-eyebrow">Exploded Architecture</span>
+            <h2>Every layer, built natively.</h2>
+            <p>SwiftUI and AppKit chrome over a guarded FIFO queue and native C copyfile + libarchive core.</p>
+          </div>
+          <div class="act-copy" data-act="2">
+            <span class="act-eyebrow">Live Workspace</span>
+            <h2>Columns, List, and Dual Pane on demand.</h2>
+            <p>Switch views in a keystroke, toggle List columns from the header, and compare folders side by side.</p>
+          </div>
+          <div class="act-copy" data-act="3">
+            <span class="act-eyebrow">Terminal &amp; Command Palette</span>
+            <h2>zsh at the bottom. ⌘K floating on top.</h2>
+            <p>An idle-safe shell starts in your active folder while Command Palette jumps anywhere from the keyboard.</p>
+          </div>
+          <div class="act-copy" data-act="4">
+            <span class="act-eyebrow">Media &amp; Design Inspector</span>
+            <h2>Swatches, specs, and WebP built right in.</h2>
+            <p>Click extracted swatches to copy #HEX, inspect SVGs, fonts, and code, and batch export WebP or AVIF.</p>
+          </div>
+          <div class="act-copy" data-act="5">
+            <span class="act-eyebrow">FinderBreck</span>
+            <h2>Everything in place. Zero noise.</h2>
+            <p>Native Cmd+C and Cmd+V, cascading Open With, collapsible favorite groups, and criteria Find Files.</p>
+          </div>
+        </div>
+
+        <!-- Interactive Apple-Style Chapter Scrubber Pill -->
+        <div class="chapter-pill" role="tablist" aria-label="Jump to reveal chapter">
+          <button type="button" class="chap-btn is-active" data-chapter="0">Reveal</button>
+          <button type="button" class="chap-btn" data-chapter="1">Exploded</button>
+          <button type="button" class="chap-btn" data-chapter="2">Views</button>
+          <button type="button" class="chap-btn" data-chapter="3">Terminal &amp; ⌘K</button>
+          <button type="button" class="chap-btn" data-chapter="4">Inspector</button>
+          <button type="button" class="chap-btn" data-chapter="5">Monolith</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Apple-Pro Spec Grid -->
+    <section id="specs" class="section specs-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">By the Numbers</span>
+          <h2>Engineered like hardware.</h2>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-tile">
+            <div class="stat-num">0.0%</div>
+            <div class="stat-title">Idle CPU</div>
+            <p>Lazy workspace initialization with off-main-actor directory listings and watchers.</p>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-num">117</div>
+            <div class="stat-title">Automated Tests</div>
+            <p>Core engine, transfer journal, guarded Undo, archives, Git, tags, and search verified on every build.</p>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-num">10</div>
+            <div class="stat-title">Copy Path Formats</div>
+            <p>POSIX, shell-escaped, tilde, file URL, project-relative, filename, stem, Markdown, HTML, and CSS.</p>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-num">6</div>
+            <div class="stat-title">Image Export Formats</div>
+            <p>Batch WebP, AVIF, HEIC, PNG, JPEG, and TIFF with web width presets and stripped EXIF.</p>
           </div>
         </div>
       </div>
@@ -284,7 +415,7 @@
           <h2>Instant muscle memory.</h2>
         </div>
 
-        <div class="keycap-tray sk-recessed">
+        <div class="keycap-tray">
           <div class="keycap-card"><span>Command Palette</span><kbd class="keycap">⌘K</kbd></div>
           <div class="keycap-card"><span>Find Files</span><kbd class="keycap">⌘F</kbd></div>
           <div class="keycap-card"><span>Filter Folder</span><kbd class="keycap">⌥⌘F</kbd></div>
@@ -297,24 +428,21 @@
       </div>
     </section>
 
-    <!-- ACT 4: Quiet Monolith Download Finale -->
-    <section id="download" class="section download-section">
+    <!-- Quiet Monolith Download Finale -->
+    <section id="download" class="section">
       <div class="container">
-        <div class="download-band sk-deck">
+        <div class="download-band">
           <div>
             <h2>Ready when you are.</h2>
             <p>Universal macOS 14+ build signed with an Apple Developer ID certificate. Open source on GitHub.</p>
-            <div class="hero-actions" style="justify-content: flex-start;">
-              <a class="btn btn-primary" href="/download">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download DMG
-              </a>
-              <a class="btn btn-secondary" href="/download/zip">Download ZIP</a>
-              <a class="btn btn-secondary" href="https://github.com/dbreck/finderbreck/releases" target="_blank" rel="noopener">All Releases</a>
+            <div class="download-actions">
+              <a class="btn btn-primary" href="/download">Download DMG</a>
+              <a class="btn btn-ghost" href="/download/zip">Download ZIP</a>
+              <a class="btn btn-ghost" href="https://github.com/dbreck/finderbreck/releases" target="_blank" rel="noopener">All Releases</a>
             </div>
           </div>
 
-          <div class="install-notes sk-recessed">
+          <div class="install-notes">
             <h4>First-launch notes</h4>
             <ol>
               <li>Open <code>FinderBreck.dmg</code> and drag <strong>FinderBreck</strong> into <strong>Applications</strong>.</li>
@@ -329,7 +457,7 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>FinderBreck · Built by Danny Breckenridge in SwiftUI &amp; AppKit</span>
+      <span>FinderBreck &middot; Built by Danny Breckenridge in SwiftUI &amp; AppKit</span>
       <div class="footer-links">
         <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/dbreck/finderbreck/releases" target="_blank" rel="noopener">Releases</a>
