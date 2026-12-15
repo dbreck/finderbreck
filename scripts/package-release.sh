@@ -13,6 +13,7 @@ STAGE_DIR="$RELEASE_DIR/stage"
 APP="$STAGE_DIR/FinderBreck.app"
 SUBMISSION="$RELEASE_DIR/FinderBreck-notarization.zip"
 ZIP_ARTIFACT="$RELEASE_DIR/FinderBreck-${VERSION}.zip"
+ZIP_LATEST="$RELEASE_DIR/FinderBreck.zip"
 DMG_ARTIFACT="$RELEASE_DIR/FinderBreck-${VERSION}.dmg"
 DMG_LATEST="$RELEASE_DIR/FinderBreck.dmg"
 
@@ -81,8 +82,9 @@ if [[ "$SKIP_NOTARY" != "1" ]]; then
 fi
 
 echo "==> Packaging ZIP and DMG..."
-rm -f "$ZIP_ARTIFACT" "$DMG_ARTIFACT" "$DMG_LATEST"
+rm -f "$ZIP_ARTIFACT" "$ZIP_LATEST" "$DMG_ARTIFACT" "$DMG_LATEST"
 ditto -c -k --keepParent "$APP" "$ZIP_ARTIFACT"
+cp "$ZIP_ARTIFACT" "$ZIP_LATEST"
 
 DMG_STAGE="$RELEASE_DIR/dmg-root"
 rm -rf "$DMG_STAGE"
