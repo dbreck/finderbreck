@@ -8,7 +8,7 @@
     },
     {
       "source": "/download/zip",
-      "destination": "https://github.com/dbreck/finderbreck/releases/latest/download/FinderBreck-0.1.0.zip",
+      "destination": "https://github.com/dbreck/finderbreck/releases/latest/download/FinderBreck.zip",
       "permanent": false
     },
     {
