@@ -17,20 +17,35 @@ ZIP_LATEST="$RELEASE_DIR/FinderBreck.zip"
 DMG_ARTIFACT="$RELEASE_DIR/FinderBreck-${VERSION}.dmg"
 DMG_LATEST="$RELEASE_DIR/FinderBreck.dmg"
 
+# Clear earlier results first, so a run that stops halfway leaves nothing that looks finished.
 rm -rf "$STAGE_DIR"
+rm -f "$ZIP_ARTIFACT" "$ZIP_LATEST" "$DMG_ARTIFACT" "$DMG_LATEST"
+if [[ "$SKIP_NOTARY" != "1" ]] && ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+  print -u2 "The notarization login '$NOTARY_PROFILE' can't be read. macOS hides it while the screen is locked."
+  exit 1
+fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "==> Building Release binary (arm64 + x86_64 universal)..."
-if swift build --configuration release --arch arm64 --arch x86_64; then
-  BIN_DIR=$(swift build --configuration release --arch arm64 --arch x86_64 --show-bin-path)
-  BIN="$BIN_DIR/FinderBreck"
-else
-  echo "==> Universal build unavailable; falling back to native arm64 Release build..."
-  swift build --configuration release --build-system native
-  BIN="$PWD/.build/release/FinderBreck"
-fi
+# One architecture at a time. Building both at once stamps the app as made with the macOS 14 SDK, and macOS
+# then runs it in compatibility mode: a folder sent by another app opens a blank second window.
+SLICES=()
+for arch in arm64 x86_64; do
+  # Each has its own build folder; sharing one fails on the second run.
+  BUILD=(swift build --configuration release --build-system native --arch "$arch" --scratch-path "$PWD/.build/release-$arch")
+  "${BUILD[@]}"
+  SLICES+=("$("${BUILD[@]}" --show-bin-path)/FinderBreck")
+done
+lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/FinderBreck"
+SDK=$(xcrun --sdk macosx --show-sdk-version)
+for arch in arm64 x86_64; do
+  STAMP=$(vtool -arch "$arch" -show-build "$APP/Contents/MacOS/FinderBreck" | awk '$1 == "sdk" { print $2 }')
+  if [[ "$STAMP" != "$SDK" ]]; then
+    print -u2 "The $arch build is stamped with SDK ${STAMP:-unknown} instead of $SDK."
+    exit 1
+  fi
+done
 
-cp "$BIN" "$APP/Contents/MacOS/FinderBreck"
 cp docs/SwiftTerm-LICENSE.txt "$APP/Contents/Resources/SwiftTerm-LICENSE.txt"
 if [[ -f Resources/AppIcon.icns ]]; then
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -96,7 +111,6 @@ if [[ "$SKIP_NOTARY" != "1" ]]; then
 fi
 
 echo "==> Packaging ZIP and DMG..."
-rm -f "$ZIP_ARTIFACT" "$ZIP_LATEST" "$DMG_ARTIFACT" "$DMG_LATEST"
 ditto -c -k --keepParent "$APP" "$ZIP_ARTIFACT"
 cp "$ZIP_ARTIFACT" "$ZIP_LATEST"
 

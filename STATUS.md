@@ -36,6 +36,7 @@ Updated 2026-12-16. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **Keep Column View on native AppKit `NSTableView` (`ColumnTableView`):** SwiftUI `List` inside `ScrollView(.horizontal)` loses clicks and fights `TapGesture` recognizers on macOS.
 - **List folders through `DirectoryListing`:** `FileManager.contentsOfDirectory(at:)` fails on a URL that is itself a symlink, which is why linked Favorites and linked folders in Column View showed an error.
 - **Keep `handlesExternalEvents(preferring:allowing:)` on the window content:** without it, every "Show in Finder" and every folder opened by another app leaves an extra window behind.
+- **Stamp releases with the current SDK:** `swift build --arch arm64 --arch x86_64` stamps SDK 14.0, and macOS then runs the app in compatibility mode with the old look and a blank second window for folders sent by other apps (v0.1.6 and earlier). `package-release.sh` builds one architecture at a time and stops if the stamp is wrong. Check the packaged app, not only the local build.
 - **Set `labeledContentStyle` on rows only:** checkboxes are drawn with it too, and their labels end up under the box.
 - **Never rename or remove toolbar item IDs:** it discards saved toolbar layouts.
 - **Keep per-item work out of view updates:** selecting a file in a 4,198-item folder once took 1.4 s of main-thread time. Measure with `FINDERBRECK_PERF_DIR=<folder> swift test -c release -Xswiftc -enable-testing --filter InteractionCostProbe`.
