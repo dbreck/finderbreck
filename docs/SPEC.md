@@ -20,7 +20,7 @@ A fast, native macOS 14+ file browser built for Danny Breckenridge's design and 
 
 ### 2. First-Class Collapsible Favorites Sidebar
 - **Manual Collapsible Groups:** Create virtual section headers (not tied to any directory) that expand/collapse cleanly while preserving 100% manual drag-and-drop ordering of groups and items inside them. (e.g., a `Clients` group containing the actual `Clients` folder plus individual client folders.)
-- **Rich Deep-Link Favorites:** Pin any deep folder (e.g., `~/Sites/gracewater/app/public/wp-content/themes/salient-child`) with a custom label (`Gracewater · Theme`), custom icon (auto-inherits folder icon, or choose PNG/SVG/ICNS, SF Symbol, emoji, or corner badge), and optional tint color — zero manual symlinks required.
+- **Rich Deep-Link Favorites:** Pin any deep folder (e.g., `~/Sites/northstar/app/public/wp-content/themes/salient-child`) with a custom label (`Northstar · Theme`), custom icon (auto-inherits folder icon, or choose PNG/SVG/ICNS, SF Symbol, emoji, or corner badge), and optional tint color — zero manual symlinks required.
 - **One-Click Path Finder Import:** Reads Danny's existing Path Finder sidebar favorites (including `~/Documents/Path Finder Shortcuts/` custom names & folder icons) and builds grouped, ready-to-use Favorites immediately.
 - **Recent Folders & Devices:** Live recent-folder history plus mounted volumes & network shares (e.g., `Macintosh HD`, `m5workhorse`) with Eject button.
 - **Drag-to-Favorite:** Drop files onto any sidebar favorite to copy/move directly there.

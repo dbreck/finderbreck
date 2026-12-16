@@ -286,7 +286,7 @@ enum PathFinderImporter {
 
         var rawEntries: [(name: String, path: String, resolvedPath: String)] = []
         for bookmark in unarchived {
-            // Preserve symlink display names (e.g. ~/Documents/Path Finder Shortcuts/Gracewater · Theme)
+            // Preserve symlink display names (e.g. ~/Documents/Path Finder Shortcuts/Northstar · Theme)
             let values = URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: bookmark)
             let rawPath = values?.path
             var stale = false
