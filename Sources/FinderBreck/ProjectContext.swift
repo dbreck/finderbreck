@@ -11,24 +11,24 @@ struct WordPressContext: Sendable, Equatable {
     }
 }
 
-struct GitBadgeContext: Sendable, Equatable {
+/// The nearest `package.json` with scripts to run.
+struct NodeContext: Sendable, Equatable {
     let root: URL
-    let branch: String
-    let changedCount: Int
+    /// npm, pnpm, yarn or bun, going by the lockfile.
+    let manager: String
+    /// In the order they are written.
+    let scripts: [String]
 }
 
 struct FolderProjectContext: Sendable, Equatable {
-    let git: GitBadgeContext?
     let wordpress: WordPressContext?
+    let node: NodeContext?
     let diskFreeLabel: String?
 }
 
 enum ProjectContextDetector {
     static func detect(at directory: URL) -> FolderProjectContext {
-        let wp = detectWordPress(at: directory)
-        let git = detectGit(at: directory)
-        let disk = diskAvailableLabel(at: directory)
-        return FolderProjectContext(git: git, wordpress: wp, diskFreeLabel: disk)
+        FolderProjectContext(wordpress: detectWordPress(at: directory), node: detectNode(at: directory), diskFreeLabel: diskAvailableLabel(at: directory))
     }
 
     static func diskAvailableLabel(at url: URL) -> String? {
@@ -78,11 +78,36 @@ enum ProjectContextDetector {
         return WordPressContext(siteName: siteRoot.lastPathComponent, siteRoot: siteRoot, quickJumps: jumps)
     }
 
-    static func detectGit(at url: URL) -> GitBadgeContext? {
-        guard let root = PathFormatter.projectRoot(for: url),
-              FileManager.default.fileExists(atPath: root.appendingPathComponent(".git").path) else { return nil }
-        guard let snap = try? GitStatus.read(at: root) else { return nil }
-        let shortBranch = snap.branch.components(separatedBy: "...").first ?? snap.branch
-        return GitBadgeContext(root: snap.root, branch: shortBranch, changedCount: snap.entries.count)
+    static func detectNode(at url: URL) -> NodeContext? {
+        guard !url.pathComponents.contains("node_modules") else { return nil }
+        var cursor = url.standardizedFileURL
+        for _ in 0..<16 where cursor.path != "/" {
+            if let data = try? Data(contentsOf: cursor.appendingPathComponent("package.json")) {
+                let scripts = scriptNames(in: data)
+                return scripts.isEmpty ? nil : NodeContext(root: cursor, manager: packageManager(at: cursor), scripts: scripts)
+            }
+            cursor.deleteLastPathComponent()
+        }
+        return nil
+    }
+    static func scriptNames(in package: Data) -> [String] {
+        guard let root = try? JSONSerialization.jsonObject(with: package) as? [String: Any], let scripts = root["scripts"] as? [String: Any] else { return [] }
+        // A dictionary forgets the order, and authors put the important scripts first.
+        let text = String(decoding: package, as: UTF8.self)
+        let start = text.range(of: "\"scripts\"")?.upperBound ?? text.startIndex
+        func place(_ name: String) -> String.Index { text.range(of: "\"\(name)\"", range: start..<text.endIndex)?.lowerBound ?? text.endIndex }
+        let placed: [(name: String, place: String.Index)] = scripts.keys.map { (name: $0, place: place($0)) }
+        return placed.sorted { first, second in first.place == second.place ? first.name < second.name : first.place < second.place }.map(\.name)
+    }
+    /// The lockfile may sit higher up, at the root of a monorepo.
+    private static func packageManager(at root: URL) -> String {
+        let locks = [("bun.lock", "bun"), ("bun.lockb", "bun"), ("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("package-lock.json", "npm")]
+        var cursor = root
+        for _ in 0..<5 where cursor.path != "/" {
+            if let lock = locks.first(where: { FileManager.default.fileExists(atPath: cursor.appendingPathComponent($0.0).path) }) { return lock.1 }
+            if FileManager.default.fileExists(atPath: cursor.appendingPathComponent(".git").path) { break }
+            cursor.deleteLastPathComponent()
+        }
+        return "npm"
     }
 }

@@ -1,36 +1,49 @@
 # FinderBreck current status
 
-Updated 2026-12-15. FinderBreck has transitioned from strict Path Finder binary-parity chasing to a dedicated, modern macOS 14+ file browser built for Danny Breckenridge's design and front-end development workflow (see `docs/SPEC.md`).
+Updated 2026-12-16. FinderBreck is a native macOS 14+ file browser (SwiftUI + AppKit + Quick Look + libarchive + SwiftTerm) built for Danny Breckenridge's design and front-end development workflow.
 
-## Build & verification
-- **Signed release app:** `build/FinderBreck.app` signed with `Apple Development: Daniel Breckenridge (UGZ8K97ZCF)` (preserves macOS Full Disk Access across rebuilds; never reset TCC).
-- **Automated tests:** **116 tests pass** (97 core + 19 app tests), including new tests for all 10 Copy Path formats, guarded permanent delete, web-safe `kebab-case` batch rename, multi-criteria Find Files, WebP/AVIF/HEIC image conversion, collapsible manual Favorites groups, and smart Local WP theme pinning.
-- **Git:** Local checkpoint commits on `codex/native-browser` (nothing pushed or published yet).
-- **Domain:** `finderbreck.app` registered in Cloudflare (`dbreck@gmail.com` via Google login).
+## Release, Signing & Infrastructure
+- **Public repo:** `https://github.com/dbreck/finderbreck` (`main` branch, clean history).
+- **Latest release:** **`v0.1.6`** (`build 7`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.6`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`).
+- **Notarization setup:** Keychain profile `finderbreck` (Team `7DMXWUCLVN`). One-command release script: `./scripts/package-release.sh`. Account and backup details stay out of this public file.
+- **Marketing site:** Live at `https://finderbreck.app` and `https://www.finderbreck.app` (`web/`, deployed on Vercel). `/download` and `/download/zip` redirect to latest GitHub release DMG and ZIP.
+- **Automated tests:** **152 tests** (`swift test`; `InteractionCostProbe` and `WindowShots` skip unless their environment variables are set), covering core file operations, Copy Path formats (including Terminal), guarded deletes, batch rename, Find Files, image conversion, Favorites groups, update checker, viewport fill geometry, Column View + Inspector hit-testing, and everyday use driven through the real window (linked folders, rename, undo, open, zoom, Show in Finder).
 
-## Implemented capabilities
-- **Core navigation & visual craft:**
-  - Dark/Light/System appearance + customizable Accent & Folder Tint theme (Magenta default; tints ordinary folders while preserving custom client/brand folder icons) + Compact/Comfortable density in Settings (`⌘,`).
-  - Instant view switching (`⌘1` Icons, `⌘2` List, `⌘3` Columns) with Miller Columns headers, inline Finder tag color dots, crisp 1pt column dividers, dual panes (horizontal & vertical stack), independent tabs, named Tab Sets, persistent Bookmark Bar, and clickable Breadcrumb Path Bar with live sibling-folder chevron dropdowns + inline `⇧⌘G` path editing.
-  - Multi-window independent restoration with window frame autosave and lazy Workspace initialization (0.0% idle CPU).
-  - Optional 4-edge dockable modules (Inspector, Embedded Terminal, Collection Shelf hidden by default).
-- **First-class collapsible Favorites sidebar:**
-  - Manual virtual collapsible Groups (not tied to any directory) with drag-and-drop ordering of groups and items inside groups, persisted collapse state, and color dots.
-  - Rich deep-link favorites with custom labels (`Gracewater · Theme`), auto-inherited custom folder icons (or custom PNG/SVG/ICNS image, SF Symbol, Emoji), corner badges (`paintbrush.fill`, `hammer.fill`, etc.), and smart Local WP theme detection.
-  - **One-click Import from Path Finder** (read-only SQLite import of Path Finder favorites into collapsible groups preserving symlink labels and folder icons).
-  - Live Recent Folders and mounted Devices / SMB Volumes (with Eject button).
-- **Path Finder–grade Find Files (`⇧⌘F`):**
-  - Scope pills (Current Folder, Home, Computer, Servers, Other…) with both **Fast Spotlight (`mdfind`)** and **Deep Scan** engines.
-  - Dynamic `+` / `-` criteria builder (Name, Extension, Content, Kind, Tag, Color Label dots, Size with B/KB/MB/GB, Last Modified / Created / Last Opened dates) + Saved Searches + sortable results table with Quick Look & Reveal.
-- **Copy Path in any format & File operations:**
-  - 10 Copy Path formats: POSIX, Shell-Escaped, Tilde (`~/`), `file://` URL, Relative to Project/Git Root, Filename, Stem, Markdown Link, HTML Snippet, CSS `url()`.
-  - Move to Trash (`⌘⌫`), **Delete Immediately** (`⌥⌘⌫`, identity-guarded with critical confirmation), and dedicated **Trash Manager** (`TrashSheet` with Empty Trash & restore).
-  - Guarded FIFO transfer queue with pause/resume/cancel, durable journal, Undo/Redo, FolderSync/Merge, Batch Rename (with `kebab-case` web slugify), ZIP/TAR/TAR.GZ/TAR.BZ2 archives, Folder Size + drilldown, Duplicates, 6 Checksums, Tag colors, Ordinary POSIX permissions, Open With, Text/Hex editors, Process Viewer, New File from Template.
-- **Embedded Terminal Shelf & Command Palette (`⌘K`):**
-  - SwiftTerm zsh shelf (`⌥⌘J`) auto-starts in the active folder, supports safe idle-prompt `follow folder` (`tcgetpgrp` check so it never types into a foreground command), explicit `cd Here`, external editor/terminal launchers, and clean PTY teardown on Quit (`applicationWillTerminate`).
-  - Fuzzy `⌘K` Command Palette across Favorites, Recent Folders, Subfolders, and Actions.
-- **Design & front-end superpowers:**
-  - Rich Media & Code Inspector: checkerboard transparency preview, pixel dimensions, aspect ratio, DPI, color profile, **dominant color palette swatches (click to copy `#HEX`)**, SVG `<svg>` & Data URI copy, Font specimen preview (`.ttf`/`.otf`), and inline code preview.
-  - Web Image Optimizer: batch convert to **WebP, AVIF, HEIC, PNG, JPEG, TIFF** with web width presets (`2400w`, `1600w`, `1200w`, `800w`) and quality control.
-  - Status bar live **Git branch + dirty count pill** (click for Diff/Stage/Unstage), **WordPress quick-jump pill** (`salient-child`, `themes`, `plugins`, `uploads`, `logs`), and live disk space.
-  - 2-file Compare (`FileDiffSheet`): unified text diff for 2 text/code files and interactive visual before/after slider for 2 images.
+## Implemented Capabilities
+- **Navigation, Layout & Tactile Craft:**
+  - Dark/Light/System appearance, customizable Accent & Folder Tint theme (Magenta default; preserves custom brand folder icons), physical flared folder tabs, breadcrumb bar with sibling dropdowns & `⇧⌘G` path editing, persistent Bookmark Bar, dual panes (horizontal & vertical stack), and named Tab Sets.
+  - Double-click empty toolbar/titlebar toggles full usable viewport fill and restores prior frame (`WindowFillGeometry`).
+  - Native AppKit views for List View (`FileTable`), Icon View (`FileGrid`) and Column View (`ColumnTableView` with type-ahead, arrow nav, drag-and-drop, and slow second-click stem-only inline rename), drawing files the same way through `FileView` and `FileArt`.
+  - **View Options (`⌘J`, the AA button, Settings -> View):** interface zoom (`⌘+`/`⌘−`/`⌘0`), font, text and icon size, spacing, list columns, and views remembered per folder (`ViewOptions`, `ViewOptionsPanel`).
+  - Deterministic draggable splitters (`PaneSplitter`) for Sidebar and 4-edge dockable modules (Inspector, Embedded Terminal, Collection Shelf) with `@AppStorage` persisted sizes.
+- **Favorites & Search:**
+  - Collapsible virtual Favorites groups with custom icons/colors, deep-link alias labels, drag-and-drop ordering, smart Local WP theme pinning, and one-click read-only **Import from Path Finder**.
+  - Criteria **Find Files (`⌘F`)** with Spotlight (`mdfind`) and Deep Scan engines, saved searches, and sortable results.
+- **File Operations, Quick Look & System Integration:**
+  - 11 Copy Path formats (POSIX, Terminal backslash-escaped, Shell-Escaped, Tilde, `file://`, Relative to Project/Git Root, Filename, Stem, Markdown, HTML, CSS `url()`).
+  - Native `⌘C`/`⌘X`/`⌘V`/`⌥⌘V`/`⌘Z`, cascading **Open With**, Move to Trash (`⌘⌫`), guarded **Delete Immediately** (`⌥⌘⌫`), Trash Manager, guarded FIFO transfer queue with Undo/Redo, Folder Sync/Compare, Batch Rename (`kebab-case`), Archive compress/extract, Folder Size, Duplicates, Checksums, Tags, Permissions, and Text/Hex editors.
+  - Resizable floating **Quick Look** panel (`QuickLookPanel.swift`).
+  - **Default File Browser** support (`NSFileViewer`, folder/volume document types, `misc/mvis` and `misc/slct` handlers, loop-safe `Reveal in Finder`): one switch in **Settings -> General** and the FinderBreck menu.
+  - Automatic launch update check + **Check for Updates…** + verified self-updater (`UpdateChecker.swift`).
+- **Design & Front-End Superpowers:**
+  - Flicker-free **Media & Code Inspector** (`InspectorSuperpowers.swift`): pure SwiftUI previews (`CGImageSource`, `QLThumbnailGenerator`, tinted folder icons), pixel dimensions/aspect/DPI/color space, clickable `#HEX` palette swatches, SVG `<svg>` & Data URI copy, font specimen preview, and inline code preview.
+  - Batch Web Image Optimizer (WebP, AVIF, HEIC, PNG, JPEG, TIFF), embedded `zsh` shelf (`⌥⌘J`) with safe idle-prompt folder following, `⌘K` Command Palette, status bar Git & WordPress quick-jump pills, and 2-file text/image diff.
+
+## Architectural Gotchas (Preserve for Future Work)
+- **Never overwrite a running `FinderBreck.app` executable:** quit cleanly (`osascript -e 'tell application id "com.clearph.finderbreck" to quit'`) or use `./scripts/build-app.sh --stage`. Never reset macOS TCC permissions.
+- **Never embed `QLPreviewView` inside `InspectorView`:** keep `QLPreviewView` exclusively in the floating `QuickLookPanel`; embedded `QLPreviewView` spawns XPC `CALayerHost` views that interfere with sibling window hit-testing.
+- **Avoid dynamic conditional children inside outer SwiftUI `HSplitView`:** use `PaneSplitter` + `HStack`/`VStack` and isolate `InspectorModuleHost` so selection changes do not rebuild `BrowserWindow.body`.
+- **Keep Column View on native AppKit `NSTableView` (`ColumnTableView`):** SwiftUI `List` inside `ScrollView(.horizontal)` loses clicks and fights `TapGesture` recognizers on macOS.
+- **List folders through `DirectoryListing`:** `FileManager.contentsOfDirectory(at:)` fails on a URL that is itself a symlink, which is why linked Favorites and linked folders in Column View showed an error.
+- **Keep `handlesExternalEvents(preferring:allowing:)` on the window content:** without it, every "Show in Finder" and every folder opened by another app leaves an extra window behind.
+- **Set `labeledContentStyle` on rows only:** checkboxes are drawn with it too, and their labels end up under the box.
+- **Never rename or remove toolbar item IDs:** it discards saved toolbar layouts.
+- **Keep per-item work out of view updates:** selecting a file in a 4,198-item folder once took 1.4 s of main-thread time. Measure with `FINDERBRECK_PERF_DIR=<folder> swift test -c release -Xswiftc -enable-testing --filter InteractionCostProbe`.
+
+## Open Items / Next Steps
+- Try file dragging, double-click and Icon View drag selection with a real mouse; they have no automated test.
+- Dialogs (Find Files, Trash, Transfer Queue and the rest) don't follow the interface zoom yet.
+- The Inspector reads a selected file without checking whether it is online-only, which can download a cloud file.
+- A transfer queued while a quick job touches the same files isn't held back.
+- Move `FinderBreck.app` into `/Applications` and optionally enable Default File Browser in **Settings -> General** when ready.
+- Share `https://finderbreck.app` with coworkers once daily-driver testing is complete.

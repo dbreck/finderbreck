@@ -65,7 +65,7 @@ import FinderBreckCore
     }
     func testViewPreferencesAndWidthsSurviveRecreationWithoutChangingOtherPane() async throws {
         let root = try fixture(); defer { try? FileManager.default.removeItem(at: root) }
-        let suite = "FinderBreckPreferences-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckPreferences-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let left = BrowserTab(root, preferences: defaults, preferenceKey: "left")

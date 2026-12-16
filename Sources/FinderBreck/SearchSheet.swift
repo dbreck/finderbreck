@@ -36,7 +36,6 @@ struct SearchSheet: View {
     @State private var result: FileSearchResult?
     @State private var selection: Set<String> = []
     @State private var sortOrder = [KeyPathComparator(\SearchMatchItem.name)]
-    @State private var previewURL: URL?
     @State private var error: String?
     @State private var searching = false
     @State private var task: Task<Void, Never>?
@@ -52,6 +51,8 @@ struct SearchSheet: View {
         }
     }
 
+    /// The chosen results in the order they are listed.
+    private var chosen: [URL] { sortedResults.filter { selection.contains($0.id) }.map(\.url) }
     private var sortedResults: [SearchMatchItem] {
         (result?.richItems ?? []).sorted(using: sortOrder)
     }
@@ -204,38 +205,21 @@ struct SearchSheet: View {
                 let urls = ids.map { URL(fileURLWithPath: $0) }
                 Button("Open") { for u in urls { NSWorkspace.shared.open(u) } }
                 OpenWithSubmenu(urls: urls) { error = $0 }
-                Button("Quick Look") { previewURL = urls.first }
+                Button("Quick Look") { QuickLook.shared.show(urls) }
                 Divider()
-                Button("Reveal in Active Pane") {
-                    if let first = urls.first {
-                        workspace.active.tab.navigate(first.deletingLastPathComponent())
-                        workspace.active.tab.selection = [first]
-                        dismiss()
-                    }
-                }
-                Button("Open Enclosing Folder in New Tab") {
-                    if let first = urls.first {
-                        workspace.active.add(first.deletingLastPathComponent())
-                        dismiss()
-                    }
-                }
+                Button("Show in Folder") { workspace.reveal(urls, newTab: false); dismiss() }
+                Button("Show in Folder in New Tab") { workspace.reveal(urls); dismiss() }
                 Menu("Copy Path") {
                     ForEach(PathCopyFormat.allCases) { style in
                         Button(style.rawValue) { workspace.copyPaths(as: style, urls: urls) }
                     }
                 }
                 Divider()
-                Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder(urls) }
+                Button("Show in Apple Finder") { DefaultFileBrowserManager.revealInAppleFinder(urls) }
             } primaryAction: { ids in
-                if let first = ids.first {
-                    let url = URL(fileURLWithPath: first)
-                    if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                        workspace.active.tab.navigate(url)
-                        dismiss()
-                    } else {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
+                let urls = ids.map { URL(fileURLWithPath: $0) }
+                if urls.count == 1, TypedPath.kind(of: urls[0]) == .folder { workspace.go(to: urls[0]); dismiss() }
+                else { for url in urls { NSWorkspace.shared.open(url) } }
             }
             .frame(minHeight: 280)
 
@@ -251,20 +235,10 @@ struct SearchSheet: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Quick Look") {
-                    if let path = selection.first { previewURL = URL(fileURLWithPath: path) }
-                }.disabled(selection.isEmpty)
-                Button("Reveal in Pane") {
-                    if let path = selection.sorted().first {
-                        let url = URL(fileURLWithPath: path)
-                        workspace.active.tab.navigate(url.deletingLastPathComponent())
-                        workspace.active.tab.selection = [url]
-                        dismiss()
-                    }
-                }.disabled(selection.isEmpty)
-                Button("Copy Path") {
-                    let urls = selection.map { URL(fileURLWithPath: $0) }
-                    workspace.copyPaths(as: .posix, urls: urls)
+                Group {
+                    Button("Quick Look") { QuickLook.shared.show(chosen) }
+                    Button("Show in Folder") { workspace.reveal(chosen, newTab: false); dismiss() }
+                    Button("Copy Path") { workspace.copyPaths(as: .posix, urls: chosen) }
                 }.disabled(selection.isEmpty)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -277,13 +251,6 @@ struct SearchSheet: View {
         .onDisappear { task?.cancel() }
         .onChange(of: scope) {
             if scope == .computer || scope == .home { useSpotlight = true }
-        }
-        .onChange(of: previewURL) { _, newURL in
-            if let url = newURL {
-                QuickLookWindowController.shared.show(url: url, revision: "search") {
-                    if previewURL == url { previewURL = nil }
-                }
-            }
         }
     }
 

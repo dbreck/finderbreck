@@ -3,6 +3,7 @@ import AppKit
 import Observation
 import SQLite3
 import UniformTypeIdentifiers
+import FinderBreckCore
 
 enum SidebarIconMode: Codable, Equatable, Hashable {
     case auto
@@ -36,13 +37,15 @@ struct SidebarNode: Identifiable, Codable, Equatable, Hashable {
 @Observable @MainActor final class FavoritesStore {
     static let shared = FavoritesStore(preferences: .standard)
     var nodes: [SidebarNode] = []
-    var recentCollapsed = false
-    var devicesCollapsed = false
+    var recentCollapsed: Bool { didSet { preferences.set(recentCollapsed, forKey: "sidebar.recentCollapsed") } }
+    var devicesCollapsed: Bool { didSet { preferences.set(devicesCollapsed, forKey: "sidebar.devicesCollapsed") } }
     @ObservationIgnored private let preferences: UserDefaults
     private static let storageKey = "sidebarFavoritesV2"
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
+        recentCollapsed = preferences.bool(forKey: "sidebar.recentCollapsed")
+        devicesCollapsed = preferences.bool(forKey: "sidebar.devicesCollapsed")
         if let data = preferences.data(forKey: Self.storageKey),
            let saved = try? JSONDecoder().decode([SidebarNode].self, from: data) {
             nodes = saved
@@ -180,47 +183,22 @@ struct SidebarNode: Identifiable, Codable, Equatable, Hashable {
         addFolder(found, toGroup: groupID)
     }
 
-    func reorderDrag(draggedID: UUID, onto targetID: UUID) {
-        guard draggedID != targetID else { return }
-        guard let dragged = findNode(draggedID) else { return }
-
-        // If dragging a group onto a top-level item/group, swap order
-        if dragged.isGroup {
-            guard let from = nodes.firstIndex(where: { $0.id == draggedID }),
-                  let to = nodes.firstIndex(where: { $0.id == targetID }) else { return }
-            let moved = nodes.remove(at: from)
-            nodes.insert(moved, at: to)
-            save()
-            return
-        }
-
-        // If dropping a folder favorite onto a group header, move into that group
-        if let gIdx = nodes.firstIndex(where: { $0.id == targetID && $0.isGroup }) {
-            remove(draggedID)
-            nodes[gIdx].children.append(dragged)
-            nodes[gIdx].isCollapsed = false
-            save()
-            return
-        }
-
-        // If target is inside a group, insert before target inside that group
-        for gIdx in nodes.indices where nodes[gIdx].isGroup {
-            if let to = nodes[gIdx].children.firstIndex(where: { $0.id == targetID }) {
-                remove(draggedID)
-                let adjustedTo = min(to, nodes[gIdx].children.count)
-                nodes[gIdx].children.insert(dragged, at: adjustedTo)
-                save()
-                return
-            }
-        }
-
-        // Otherwise target is top-level
-        if let to = nodes.firstIndex(where: { $0.id == targetID }) {
-            remove(draggedID)
-            let adjustedTo = min(to, nodes.count)
-            nodes.insert(dragged, at: adjustedTo)
-            save()
-        }
+    enum Spot { case into, before, after }
+    /// Puts favorites beside another one, or inside a group.
+    func insert(_ added: [SidebarNode], _ spot: Spot, _ target: UUID) {
+        if spot == .into {
+            guard let group = nodes.firstIndex(where: { $0.id == target && $0.isGroup }) else { return }
+            nodes[group].children += added; nodes[group].isCollapsed = false
+        } else if let index = nodes.firstIndex(where: { $0.id == target }) {
+            nodes.insert(contentsOf: added, at: spot == .after ? index + 1 : index)
+        } else if let group = nodes.firstIndex(where: { $0.children.contains { $0.id == target } }), let index = nodes[group].children.firstIndex(where: { $0.id == target }) {
+            nodes[group].children.insert(contentsOf: added, at: spot == .after ? index + 1 : index)
+        } else { return }
+        save()
+    }
+    func move(_ id: UUID, _ spot: Spot, _ target: UUID) {
+        guard id != target, let node = findNode(id), findNode(target) != nil else { return }
+        remove(id); insert([node], spot, target)
     }
 
     func findNode(_ id: UUID) -> SidebarNode? {
@@ -361,398 +339,408 @@ enum PathFinderImporter {
     }
 }
 
-struct MountedVolume: Identifiable, Hashable {
-    var id: String { url.path }
+// MARK: - Places
+
+/// A disk, a server or a cloud folder.
+struct SidebarLocation: Identifiable, Equatable, Sendable {
     let url: URL
     let name: String
-    let isEjectable: Bool
-    let isNetwork: Bool
-}
+    /// Nil for disks, which have icons of their own.
+    var symbol: String?
+    var ejectable = false
+    var detail = ""
+    var id: String { url.path }
 
-@MainActor
-func loadMountedVolumes() -> [MountedVolume] {
-    let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsLocalKey]
-    let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-    return urls.compactMap { url in
-        let values = try? url.resourceValues(forKeys: Set(keys))
-        let name = values?.volumeName ?? url.lastPathComponent
-        let ejectable = (values?.volumeIsEjectable == true) || (values?.volumeIsRemovable == true) || (values?.volumeIsLocal == false)
-        let network = values?.volumeIsLocal == false
-        return MountedVolume(url: url, name: name, isEjectable: ejectable, isNetwork: network)
+    static func all() -> [SidebarLocation] { disks() + cloudFolders() }
+    private static func disks() -> [SidebarLocation] {
+        let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsLocalKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
+        return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []).map { url in
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            // Only the startup disk reports space for "important usage".
+            let important = values?.volumeAvailableCapacityForImportantUsage ?? 0, free = important > 0 ? important : Int64(values?.volumeAvailableCapacity ?? 0)
+            let total = Int64(values?.volumeTotalCapacity ?? 0)
+            return SidebarLocation(url: url, name: values?.volumeName ?? url.lastPathComponent,
+                ejectable: values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || values?.volumeIsLocal == false,
+                detail: total > 0 ? "\(free.formatted(.byteCount(style: .file))) free of \(total.formatted(.byteCount(style: .file)))" : "")
+        }
+    }
+    private static func cloudFolders() -> [SidebarLocation] {
+        let home = FileManager.default.homeDirectoryForCurrentUser, drive = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        let services = (try? FileManager.default.contentsOfDirectory(at: home.appendingPathComponent("Library/CloudStorage"), includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return (FileManager.default.fileExists(atPath: drive.path) ? [SidebarLocation(url: drive, name: "iCloud Drive", symbol: "icloud")] : [])
+            + services.filter(\.hasDirectoryPath).map { SidebarLocation(url: $0, name: cloudName($0.lastPathComponent), symbol: "cloud") }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    /// "GoogleDrive-me@example.com" becomes "Google Drive · me@example.com".
+    static func cloudName(_ folder: String) -> String {
+        let parts = folder.split(separator: "-", maxSplits: 1).map(String.init)
+        guard let service = parts.first else { return folder }
+        let name = service.replacingOccurrences(of: #"(?<=[a-z])Drive$"#, with: " Drive", options: .regularExpression).replacingOccurrences(of: "One Drive", with: "OneDrive")
+        return parts.count > 1 ? "\(name) · \(parts[1])" : name
     }
 }
+
+/// What the sidebar has to ask the disk about. Asked off the main thread, because a sleeping disk or an offline server can take seconds to answer.
+@Observable @MainActor final class SidebarPlaces {
+    private(set) var locations: [SidebarLocation] = []
+    /// The real folder behind each saved place that is a link.
+    private(set) var targets: [String: String] = [:]
+    private(set) var missing: Set<String> = []
+
+    func findLocations() async {
+        let found = await Task.detached(priority: .userInitiated) { SidebarLocation.all() }.value
+        if found != locations { locations = found }
+    }
+    func check(_ paths: Set<String>) async {
+        let (targets, missing) = await Task.detached(priority: .utility) { () -> ([String: String], Set<String>) in
+            var targets: [String: String] = [:], missing = Set<String>()
+            for path in paths {
+                if let target = DirectoryListing.linkTarget(of: URL(fileURLWithPath: path)) { targets[path] = target.path }
+                else if !FileManager.default.fileExists(atPath: path) { missing.insert(path) }
+            }
+            return (targets, missing)
+        }.value
+        guard !Task.isCancelled else { return }
+        if self.targets != targets { self.targets = targets }
+        if self.missing != missing { self.missing = missing }
+    }
+    /// Where a saved place really is.
+    func folder(at path: String) -> URL { URL(fileURLWithPath: targets[path] ?? path, isDirectory: true) }
+}
+
+// MARK: - Sidebar
 
 struct FavoritesSidebar: View {
-    @Bindable var workspace: Workspace
-    @Bindable var store: FavoritesStore
-    var onEditNode: (SidebarNode?, UUID?) -> Void
-    var onCreateGroup: () -> Void
-    var onImportPathFinder: () -> Void
-    @Bindable private var theme = AppTheme.shared
+    let workspace: Workspace
+    let store: FavoritesStore
     @Environment(\.colorScheme) private var scheme
-    @State private var volumes: [MountedVolume] = []
-    @State private var draggedID: UUID?
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var places = SidebarPlaces()
 
     var body: some View {
+        let here = workspace.active.tab.url.path
+        let recents = workspace.recentFolders.filter { !places.missing.contains($0.path) }.prefix(8)
         VStack(alignment: .leading, spacing: 0) {
-            // Header
-            HStack(spacing: 8) {
-                Text("Sidebar")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Menu {
-                    Button {
-                        onEditNode(FavoritesStore.suggestedNode(for: workspace.active.tab.url), nil)
-                    } label: { Label("Pin Current Folder…", systemImage: "pin") }
-                    Button(action: onCreateGroup) {
-                        Label("New Collapsible Group…", systemImage: "folder.badge.plus")
-                    }
-                    Divider()
-                    Button(action: onImportPathFinder) {
-                        Label("Import Path Finder Sidebar", systemImage: "square.and.arrow.down")
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 20)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .skeuoRaised(cornerRadius: 5.5)
-                .help("Add favorite, group, or import from Path Finder")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-
+            header
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: 1) {
                     ForEach(store.nodes) { node in
-                        if node.isGroup {
-                            groupSection(node)
-                        } else {
-                            favoriteRow(node, groupID: nil)
-                        }
+                        if node.isGroup { group(node, here: here) } else { favorite(node, in: nil, here: here) }
                     }
-
-                    // Recent Folders
-                    if !workspace.recentFolders.isEmpty {
-                        sectionHeader(title: "Recent Folders", isCollapsed: store.recentCollapsed) {
-                            withAnimation(.easeInOut(duration: 0.15)) { store.recentCollapsed.toggle() }
-                        }
-                        if !store.recentCollapsed {
-                            ForEach(workspace.recentFolders.prefix(8), id: \.self) { url in
-                                recentRow(url)
-                            }
-                        }
+                    if !recents.isEmpty {
+                        SidebarHeading(title: "Recent Folders", count: recents.count, collapsed: store.recentCollapsed) { fold { store.recentCollapsed.toggle() } }
+                            .contextMenu { Button("Clear Recent Folders") { workspace.clearRecents() } }
+                        if !store.recentCollapsed { ForEach(recents, id: \.path) { recent($0, here: here) } }
                     }
-
-                    // Devices & Network Volumes
-                    sectionHeader(title: "Devices", isCollapsed: store.devicesCollapsed) {
-                        withAnimation(.easeInOut(duration: 0.15)) { store.devicesCollapsed.toggle() }
-                    }
-                    if !store.devicesCollapsed {
-                        ForEach(volumes) { vol in
-                            deviceRow(vol)
-                        }
+                    if !places.locations.isEmpty {
+                        SidebarHeading(title: "Disks and Cloud", count: places.locations.count, collapsed: store.devicesCollapsed) { fold { store.devicesCollapsed.toggle() } }
+                        if !store.devicesCollapsed { ForEach(places.locations) { location($0, here: here) } }
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.bottom, 12)
+                .padding(.horizontal, zoomed(8))
+                .padding(.bottom, zoomed(12))
             }
             .scrollIndicators(.hidden)
+            .onDrop(of: [.fileURL], delegate: SidebarPinTarget(store: store))
         }
         .background(SkeuoTokens.sidebarChassis(scheme))
-        .overlay(alignment: .trailing) {
-            Rectangle().fill(SkeuoTokens.bottomSeam(scheme)).frame(width: 1)
-        }
-        .onAppear { volumes = loadMountedVolumes() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in volumes = loadMountedVolumes() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in volumes = loadMountedVolumes() }
+        .overlay(alignment: .trailing) { Rectangle().fill(SkeuoTokens.bottomSeam(scheme)).frame(width: 1) }
+        .task { await places.findLocations() }
+        .task(id: saved) { await places.check(saved) }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in disksChanged() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in disksChanged() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didRenameVolumeNotification)) { _ in disksChanged() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await places.check(saved) } }
     }
+    private var saved: Set<String> { Set(store.allFolderFavorites.compactMap(\.path) + workspace.recentFolders.map(\.path)) }
+    private func disksChanged() { Task { await places.findLocations(); await places.check(saved) } }
+    private func fold(_ change: () -> Void) { withAnimation(still ? nil : .easeOut(duration: 0.15), change) }
 
-    @ViewBuilder
-    private func groupSection(_ group: SidebarNode) -> some View {
-        let tint = group.tintHex.flatMap(Color.init(hex:)) ?? .secondary
-        HStack(spacing: 5) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    store.toggleCollapse(group.id)
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: group.isCollapsed ? "chevron.right" : "chevron.down")
-                        .font(.system(size: 8.5, weight: .bold))
-                        .foregroundStyle(tint.opacity(0.85))
-                        .frame(width: 10)
-                    if group.iconMode != .auto {
-                        SidebarNodeIcon(node: group, size: 14)
-                    } else if group.tintHex != nil {
-                        Circle().fill(tint).frame(width: 6, height: 6)
-                    }
-                    Text(group.name)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                    if group.isCollapsed && !group.children.isEmpty {
-                        Text("\(group.children.count)")
-                            .font(.system(size: 9.5, design: .monospaced))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 6)
-        .padding(.top, 9)
-        .padding(.bottom, 3)
-        .draggable(group.id.uuidString)
-        .dropDestination(for: String.self) { strings, _ in
-            guard let raw = strings.first, let uuid = UUID(uuidString: raw) else { return false }
-            store.reorderDrag(draggedID: uuid, onto: group.id)
-            return true
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            let dirs = urls.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
-            guard !dirs.isEmpty else { return false }
-            for dir in dirs { store.addFolder(FavoritesStore.suggestedNode(for: dir), toGroup: group.id) }
-            return true
-        }
-        .contextMenu {
-            Button("Pin Current Folder into “\(group.name)”…") {
-                onEditNode(FavoritesStore.suggestedNode(for: workspace.active.tab.url), group.id)
-            }
-            Button("Edit Group…") { onEditNode(group, nil) }
-            Divider()
-            Button("Move Group Up") { store.moveTopLevel(group.id, by: -1) }
-            Button("Move Group Down") { store.moveTopLevel(group.id, by: 1) }
-            Divider()
-            Button("Delete Group", role: .destructive) { store.remove(group.id) }
-        }
-
-        if !group.isCollapsed {
-            ForEach(group.children) { child in
-                favoriteRow(child, groupID: group.id)
-                    .padding(.leading, 8)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func favoriteRow(_ item: SidebarNode, groupID: UUID?) -> some View {
-        let targetURL = item.path.map { URL(fileURLWithPath: $0) }
-        let isActive = targetURL?.standardizedFileURL.path == workspace.active.tab.url.standardizedFileURL.path
-
-        Button {
-            if let targetURL {
-                workspace.active.tab.navigate(targetURL)
-            }
-        } label: {
-            HStack(spacing: 8) {
-                SidebarNodeIcon(node: item, size: 17)
-                Text(item.name)
-                    .font(.system(size: 12.5, weight: isActive ? .semibold : .regular))
-                    .foregroundStyle(isActive ? .white : .primary)
-                    .shadow(color: isActive ? .black.opacity(0.45) : .clear, radius: 0.5, y: -0.5)
-                    .lineLimit(1)
-                Spacer(minLength: 2)
-                if let hex = item.tintHex, let dot = Color(hex: hex) {
-                    Circle()
-                        .fill(dot)
-                        .overlay(Circle().stroke(.white.opacity(0.35), lineWidth: 0.5))
-                        .frame(width: 6.5, height: 6.5)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .modifier(SidebarRowHighlight(isActive: isActive, accent: theme.accentColor))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(item.path ?? item.name)
-        .draggable(item.id.uuidString)
-        .dropDestination(for: String.self) { strings, _ in
-            guard let raw = strings.first, let uuid = UUID(uuidString: raw) else { return false }
-            store.reorderDrag(draggedID: uuid, onto: item.id)
-            return true
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            guard let targetURL, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
-            workspace.transfer(urls, to: targetURL, move: false)
-            return true
-        }
-        .contextMenu {
-            if let targetURL {
-                Button("Open in New Tab") { workspace.active.add(targetURL) }
-                Button("Open in Other Pane") {
-                    if !workspace.dual { workspace.dual = true }
-                    workspace.other.tab.navigate(targetURL)
-                }
-                Button("Copy Path") { workspace.copyPaths(as: .posix, urls: [targetURL]) }
+    private var header: some View {
+        HStack(spacing: zoomed(8)) {
+            Text("Favorites").font(.ui(12, weight: .semibold)).foregroundStyle(.secondary)
+            Spacer()
+            Menu {
+                Button("Add This Folder…", systemImage: "star") { workspace.pinToFavorites(workspace.active.tab.url) }
+                Button("New Group…", systemImage: "folder.badge.plus") { workspace.present(.favorite(.group("", tintHex: "#E63080"), group: nil, isNew: true)) }
                 Divider()
-            }
-            Button("Customize Icon, Label & Color…") { onEditNode(item, groupID) }
-            Menu("Move to Group") {
-                Button("Top Level") { store.moveNode(item.id, toGroup: nil) }
-                    .disabled(groupID == nil)
-                if !store.groups.isEmpty { Divider() }
-                ForEach(store.groups) { g in
-                    Button(g.name) { store.moveNode(item.id, toGroup: g.id) }
-                        .disabled(groupID == g.id)
-                }
-            }
-            Button("Move Up") {
-                if let groupID { store.moveChild(item.id, inGroup: groupID, by: -1) }
-                else { store.moveTopLevel(item.id, by: -1) }
-            }
-            Button("Move Down") {
-                if let groupID { store.moveChild(item.id, inGroup: groupID, by: 1) }
-                else { store.moveTopLevel(item.id, by: 1) }
-            }
-            Divider()
-            Button("Remove from Favorites", role: .destructive) { store.remove(item.id) }
-        }
-    }
-
-    private func recentRow(_ url: URL) -> some View {
-        let isActive = url.standardizedFileURL.path == workspace.active.tab.url.standardizedFileURL.path
-        return Button {
-            workspace.active.tab.navigate(url)
-        } label: {
-            HStack(spacing: 8) {
-                FileIcon(url: url, size: 15, isDirectory: true)
-                Text(url.lastPathComponent)
-                    .font(.system(size: 12))
-                    .foregroundStyle(isActive ? .white : .secondary)
-                    .lineLimit(1)
-                Spacer()
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3.5)
-            .background(isActive ? theme.accentColor.opacity(0.85) : .clear, in: .rect(cornerRadius: 5))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(url.path)
-        .contextMenu {
-            Button("Open in New Tab") { workspace.active.add(url) }
-            Button("Pin to Favorites…") { onEditNode(FavoritesStore.suggestedNode(for: url), nil) }
-        }
-    }
-
-    private func deviceRow(_ volume: MountedVolume) -> some View {
-        let isActive = volume.url.standardizedFileURL.path == workspace.active.tab.url.standardizedFileURL.path
-        return HStack(spacing: 6) {
-            Button {
-                workspace.active.tab.navigate(volume.url)
+                Button("Import from Path Finder…", systemImage: "square.and.arrow.down") { workspace.importPathFinderFavorites() }
             } label: {
-                HStack(spacing: 8) {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: volume.url.path))
-                        .resizable().scaledToFit().frame(width: 17, height: 17)
-                    Text(volume.name)
-                        .font(.system(size: 12.5, weight: isActive ? .semibold : .regular))
-                        .foregroundStyle(isActive ? .white : .primary)
-                        .lineLimit(1)
-                    Spacer()
-                }
-                .contentShape(Rectangle())
+                Image(systemName: "plus").font(.ui(10.5, weight: .bold)).foregroundStyle(.secondary).frame(width: zoomed(22), height: zoomed(20))
             }
-            .buttonStyle(.plain)
-            if volume.isEjectable {
-                Button {
-                    do {
-                        try NSWorkspace.shared.unmountAndEjectDevice(at: volume.url)
-                        volumes = loadMountedVolumes()
-                    } catch {
-                        workspace.message = "Could not eject \(volume.name): \(error.localizedDescription)"
-                    }
-                } label: {
-                    Image(systemName: "eject.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(isActive ? .white.opacity(0.85) : .secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Eject \(volume.name)")
-            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .skeuoRaised(cornerRadius: 5.5)
+            .help("Add a favorite or a group. You can also drag folders in.")
+            .accessibilityLabel("Add to Favorites")
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4.5)
-        .modifier(SidebarRowHighlight(isActive: isActive, accent: theme.accentColor))
-        .help(volume.url.path)
+        .padding(.horizontal, zoomed(12))
+        .padding(.vertical, zoomed(8))
     }
 
-    private func sectionHeader(title: String, isCollapsed: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
-                    .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(.tertiary)
-                    .frame(width: 10)
-                Text(title)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                Spacer()
+    // MARK: Groups and favorites
+
+    @ViewBuilder private func group(_ group: SidebarNode, here: String) -> some View {
+        SidebarHeading(title: group.name, count: group.children.count, collapsed: group.isCollapsed, node: group) { fold { store.toggleCollapse(group.id) } }
+            .onDrag { SidebarDrag.begin(group.id) }
+            .modifier(SidebarDropTarget(workspace: workspace, store: store, node: group, folder: nil))
+            .contextMenu {
+                Button("Add This Folder to “\(group.name)”…") { workspace.present(.favorite(FavoritesStore.suggestedNode(for: workspace.active.tab.url), group: group.id, isNew: true)) }
+                if !group.children.isEmpty { Button("Open All in Tabs") { for child in group.children { if let path = child.path { workspace.visit(URL(fileURLWithPath: path), in: .newTab) } } } }
+                Button("Edit Group…") { workspace.present(.favorite(group, group: nil, isNew: false)) }
+                Divider()
+                Button("Move Up") { store.moveTopLevel(group.id, by: -1) }
+                Button("Move Down") { store.moveTopLevel(group.id, by: 1) }
+                Divider()
+                Button(group.children.isEmpty ? "Delete Group" : "Delete Group and \(group.children.count) Favorites", role: .destructive) { store.remove(group.id) }
             }
-            .padding(.horizontal, 6)
-            .padding(.top, 12)
-            .padding(.bottom, 3)
+        if !group.isCollapsed {
+            ForEach(group.children) { favorite($0, in: group.id, here: here).padding(.leading, zoomed(8)) }
+        }
+    }
+
+    private func favorite(_ node: SidebarNode, in group: UUID?, here: String) -> some View {
+        let path = node.path ?? "", saved = URL(fileURLWithPath: path), missing = places.missing.contains(path)
+        return Button { workspace.visit(saved, in: Workspace.clickedPlace) } label: {
+            SidebarLabel(name: node.name, active: here == path || here == places.targets[path], dot: node.tintHex.flatMap(Color.init(hex:))) {
+                SidebarNodeIcon(node: node, size: zoomed(17))
+            }
+            .opacity(missing ? 0.45 : 1)
+        }
+        .buttonStyle(.plain)
+        .help(missing ? "\(path)\nThis folder can’t be found. It may have been moved, or its disk isn’t connected." : places.targets[path].map { "\($0)\nLinked from \(path)" } ?? path)
+        .onDrag { SidebarDrag.begin(node.id) }
+        .modifier(SidebarDropTarget(workspace: workspace, store: store, node: node, folder: places.folder(at: path)))
+        .contextMenu {
+            placeMenu(saved)
+            Button(missing ? "Locate…" : "Edit Name, Icon and Color…") { workspace.present(.favorite(node, group: group, isNew: false)) }
+            Menu("Move to Group") {
+                Button("No Group") { store.moveNode(node.id, toGroup: nil) }.disabled(group == nil)
+                if !store.groups.isEmpty { Divider() }
+                ForEach(store.groups) { other in Button(other.name) { store.moveNode(node.id, toGroup: other.id) }.disabled(group == other.id) }
+            }
+            Button("Move Up") { if let group { store.moveChild(node.id, inGroup: group, by: -1) } else { store.moveTopLevel(node.id, by: -1) } }
+            Button("Move Down") { if let group { store.moveChild(node.id, inGroup: group, by: 1) } else { store.moveTopLevel(node.id, by: 1) } }
+            Divider()
+            Button("Remove from Favorites", role: .destructive) { store.remove(node.id) }
+        }
+    }
+    /// The same for anything that leads to a folder.
+    @ViewBuilder private func placeMenu(_ folder: URL) -> some View {
+        Button("Open in New Tab") { workspace.visit(folder, in: .newTab) }
+        Button("Open in Other Pane") { workspace.visit(folder, in: .otherPane) }
+        Button("Copy Path") { workspace.copyPaths(as: .posix, urls: [places.folder(at: folder.path)]) }
+        Button("Open in Terminal") { workspace.terminal(at: places.folder(at: folder.path)) }
+        Divider()
+    }
+
+    // MARK: Recents and disks
+
+    private func recent(_ folder: URL, here: String) -> some View {
+        Button { workspace.visit(folder, in: Workspace.clickedPlace) } label: {
+            SidebarLabel(name: folder.displayName, active: here == folder.path || here == places.targets[folder.path]) { FileIcon(url: folder, size: zoomed(16), isDirectory: true) }
+        }
+        .buttonStyle(.plain)
+        .help(folder.path)
+        .takesFiles(into: places.folder(at: folder.path), workspace, cornerRadius: 6)
+        .contextMenu { placeMenu(folder); Button("Add to Favorites…") { workspace.pinToFavorites(folder) } }
+    }
+
+    private func location(_ place: SidebarLocation, here: String) -> some View {
+        let active = here == place.url.path
+        return Button { workspace.visit(place.url, in: Workspace.clickedPlace) } label: {
+            SidebarLabel(name: place.name, active: active) {
+                if let symbol = place.symbol { Image(systemName: symbol).font(.ui(13)).foregroundStyle(active ? .white : AppTheme.shared.accentColor).frame(width: zoomed(17)) }
+                else { Image(nsImage: AppTheme.shared.image(for: place.url)).resizable().scaledToFit().frame(width: zoomed(17), height: zoomed(17)) }
+            }
+            .padding(.trailing, place.ejectable ? zoomed(20) : 0)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if place.ejectable {
+                Button { eject(place) } label: { Image(systemName: "eject.fill").font(.ui(10)).foregroundStyle(.secondary).frame(width: zoomed(20), height: zoomed(20)) }
+                    .buttonStyle(.press).help("Eject \(place.name)").accessibilityLabel("Eject \(place.name)")
+            }
+        }
+        .help(place.detail.isEmpty ? place.url.path : "\(place.url.path)\n\(place.detail)")
+        .takesFiles(into: place.url, workspace, cornerRadius: 6)
+        .contextMenu {
+            placeMenu(place.url)
+            Button("Add to Favorites…") { workspace.pinToFavorites(place.url) }
+            if place.ejectable { Button("Eject") { eject(place) } }
+        }
+    }
+    private func eject(_ place: SidebarLocation) {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        // Tabs on the disk would be left pointing at nothing.
+        for tab in workspace.left.tabs + workspace.right.tabs where tab.url.path == place.url.path || tab.url.path.hasPrefix(place.url.path + "/") { tab.navigate(home) }
+        FileManager.default.unmountVolume(at: place.url, options: [.allPartitionsAndEjectDisk, .withoutUI]) { error in
+            Task { @MainActor in
+                if let error { workspace.message = "“\(place.name)” couldn’t be ejected. \(error.localizedDescription)" }
+                else { workspace.note("Ejected “\(place.name)”") }
+                await places.findLocations()
+            }
+        }
+    }
+}
+
+private struct SidebarHeading: View {
+    let title: String
+    let count: Int
+    let collapsed: Bool
+    /// The group this heads, for its color and icon.
+    var node: SidebarNode?
+    let action: () -> Void
+    var body: some View {
+        let tint = node?.tintHex.flatMap(Color.init(hex:))
+        Button(action: action) {
+            HStack(spacing: zoomed(5)) {
+                Image(systemName: "chevron.down")
+                    .font(.ui(8.5, weight: .bold))
+                    .foregroundStyle(tint ?? .secondary)
+                    .rotationEffect(.degrees(collapsed ? -90 : 0))
+                    .frame(width: zoomed(10))
+                if let node, node.iconMode != .auto { SidebarNodeIcon(node: node, size: zoomed(14)) }
+                else if let tint { Circle().fill(tint).frame(width: zoomed(6), height: zoomed(6)) }
+                Text(title).font(.ui(11, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: 0)
+                if collapsed && count > 0 { Text("\(count)").font(.ui(10, design: .monospaced)).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, zoomed(6))
+            .padding(.top, zoomed(10))
+            .padding(.bottom, zoomed(3))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
+    }
+}
+
+private struct SidebarLabel<Icon: View>: View {
+    let name: String
+    let active: Bool
+    var dot: Color?
+    @ViewBuilder let icon: Icon
+    var body: some View {
+        HStack(spacing: zoomed(8)) {
+            icon
+            Text(name).font(.ui(12.5, weight: active ? .semibold : .regular)).foregroundStyle(active ? .white : .primary).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 2)
+            if let dot { Circle().fill(dot).overlay(Circle().stroke(.white.opacity(0.35), lineWidth: 0.5)).frame(width: zoomed(6.5), height: zoomed(6.5)) }
+        }
+        .padding(.horizontal, zoomed(8))
+        .padding(.vertical, zoomed(4.5))
+        .modifier(SidebarRowHighlight(isActive: active, accent: Color(nsColor: AppTheme.shared.selectionColor)))
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Sidebar drag and drop
+
+/// The favorite being dragged. A drag carries only text, so this remembers which drag that text belongs to.
+@MainActor private enum SidebarDrag {
+    private static var node: UUID?, change: Int?
+    static func begin(_ id: UUID) -> NSItemProvider { node = id; change = nil; return NSItemProvider(object: id.uuidString as NSString) }
+    static var current: UUID? {
+        guard let node else { return nil }
+        let count = NSPasteboard(name: .drag).changeCount
+        if change == nil { change = count }
+        return change == count ? node : nil
+    }
+}
+
+/// Files go into the folder under the pointer. Folders dropped between two rows become favorites there, and favorites can be dragged into a new order.
+private struct SidebarDropTarget: ViewModifier, DropDelegate {
+    let workspace: Workspace
+    let store: FavoritesStore
+    let node: SidebarNode
+    /// Nil for a group.
+    let folder: URL?
+    @State private var spot: FavoritesStore.Spot?
+    @State private var height: CGFloat = 26
+
+    func body(content: Content) -> some View {
+        let accent = AppTheme.shared.accentColor
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .overlay { if spot == .into { RoundedRectangle(cornerRadius: 6).stroke(accent, lineWidth: 2) } }
+            .overlay(alignment: spot == .before ? .top : .bottom) { if spot == .before || spot == .after { Capsule().fill(accent).frame(height: 2) } }
+            .onDrop(of: [.fileURL, .utf8PlainText], delegate: self)
+    }
+    private func plan(_ info: DropInfo) -> (spot: FavoritesStore.Spot, operation: DropOperation)? {
+        let place = info.location.y / max(1, height)
+        guard let file = DraggedFiles.first else {
+            guard let dragged = SidebarDrag.current.flatMap(store.findNode), dragged.id != node.id else { return nil }
+            if node.isGroup && !dragged.isGroup { return (.into, .move) }
+            if dragged.isGroup && store.groupContaining(node.id) != nil { return nil }
+            return (place < 0.5 ? .before : .after, .move)
+        }
+        let edge: FavoritesStore.Spot? = place < 0.25 ? .before : place > 0.75 ? .after : nil
+        if DraggedFiles.isFolder(file), let spot = node.isGroup ? .into : edge { return (spot, .copy) }
+        guard let folder else { return nil }
+        let operation = DraggedFiles.operation(onto: folder)
+        return operation == .forbidden ? nil : (.into, operation)
+    }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let plan = plan(info)
+        if spot != plan?.spot { spot = plan?.spot }
+        return DropProposal(operation: plan?.operation ?? .forbidden)
+    }
+    func dropExited(info: DropInfo) { spot = nil }
+    func performDrop(info: DropInfo) -> Bool {
+        let plan = plan(info)
+        spot = nil
+        guard let plan else { return false }
+        if DraggedFiles.first == nil { if let id = SidebarDrag.current { store.move(id, plan.spot, node.id) } }
+        else if plan.spot == .into, let folder { return workspace.drop(DraggedFiles.all, onto: folder) }
+        else { store.insert(DraggedFiles.all.filter(DraggedFiles.isFolder).map(FavoritesStore.suggestedNode), plan.spot, node.id) }
+        return true
+    }
+}
+/// The empty part of the sidebar: folders dropped there are added at the end.
+private struct SidebarPinTarget: DropDelegate {
+    let store: FavoritesStore
+    private var folders: [URL] { DraggedFiles.all.filter(DraggedFiles.isFolder) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: DraggedFiles.first.map(DraggedFiles.isFolder) == true ? .copy : .forbidden) }
+    func performDrop(info: DropInfo) -> Bool {
+        let folders = folders
+        for folder in folders { store.addFolder(FavoritesStore.suggestedNode(for: folder)) }
+        return !folders.isEmpty
     }
 }
 
 struct SidebarNodeIcon: View {
     let node: SidebarNode
     let size: CGFloat
-    @Bindable private var theme = AppTheme.shared
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            mainIcon
-                .frame(width: size, height: size)
-            if let badge = node.badgeSymbol, !badge.isEmpty {
-                Image(systemName: badge)
-                    .font(.system(size: size * 0.48, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(1.5)
-                    .background(Circle().fill(theme.accentColor))
-                    .offset(x: 2, y: 2)
+        icon.frame(width: size, height: size)
+            .overlay(alignment: .bottomTrailing) {
+                if let badge = node.badgeSymbol, !badge.isEmpty {
+                    Image(systemName: badge)
+                        .font(.system(size: size * 0.48, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(1.5)
+                        .background(Circle().fill(Color(nsColor: AppTheme.shared.selectionColor)))
+                        .offset(x: 2, y: 2)
+                }
             }
-        }
-        .frame(width: size, height: size)
     }
-
-    @ViewBuilder
-    private var mainIcon: some View {
+    private var tint: Color { node.tintHex.flatMap(Color.init(hex:)) ?? AppTheme.shared.accentColor }
+    @ViewBuilder private var icon: some View {
         switch node.iconMode {
         case .auto:
-            if let path = node.path {
-                Image(nsImage: theme.icon(for: URL(fileURLWithPath: path), isDirectory: true))
-                    .resizable().scaledToFit()
-            } else {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: size * 0.8))
-                    .foregroundStyle(node.tintHex.flatMap(Color.init(hex:)) ?? theme.accentColor)
-            }
-        case .imageFile(let imgPath):
-            if let img = NSImage(contentsOfFile: imgPath) {
-                Image(nsImage: img).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3))
-            } else {
-                Image(systemName: "photo").foregroundStyle(.secondary)
-            }
-        case .symbol(let symbol):
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.8))
-                .foregroundStyle(node.tintHex.flatMap(Color.init(hex:)) ?? theme.accentColor)
-        case .emoji(let emoji):
-            Text(emoji).font(.system(size: size * 0.85))
+            if let path = node.path { Image(nsImage: AppTheme.shared.icon(for: URL(fileURLWithPath: path), isDirectory: true)).resizable().scaledToFit() }
+            else { symbol("folder.fill") }
+        case .imageFile(let path):
+            if let image = AppTheme.shared.picture(at: path) { Image(nsImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)) }
+            else { symbol("photo").opacity(0.6) }
+        case .symbol(let name): symbol(name)
+        case .emoji(let emoji): Text(emoji).font(.system(size: size * 0.85))
         }
     }
+    private func symbol(_ name: String) -> some View { Image(systemName: name).font(.system(size: size * 0.8)).foregroundStyle(tint) }
 }
 
 struct FavoriteEditorSheet: View {

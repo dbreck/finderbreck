@@ -15,6 +15,11 @@ struct TrashSheet: View {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
     }
 
+    /// Where restored files go: the folder in front, or the one beside it when that is the Trash itself.
+    private var place: URL? {
+        let shown = workspace.dual ? [workspace.active.tab.url, workspace.other.tab.url] : [workspace.active.tab.url]
+        return shown.first { $0.path != trashURL.path }
+    }
     private var totalSize: Int64 {
         items.reduce(0) { $0 + $1.size }
     }
@@ -52,12 +57,12 @@ struct TrashSheet: View {
                     workspace.active.tab.navigate(trashURL)
                     dismiss()
                 }
-                Button("Move Selected to Active Folder") {
-                    let urls = Array(selection)
-                    guard !urls.isEmpty else { return }
-                    workspace.transfer(urls, to: workspace.active.tab.url, move: true)
-                    dismiss()
-                }.disabled(selection.isEmpty || workspace.busy)
+                if let place {
+                    Button("Move to “\(place.displayName)”") {
+                        workspace.drop(Array(selection), into: place, move: true)
+                        dismiss()
+                    }.disabled(selection.isEmpty).help(place.path)
+                }
                 Button("Delete Selected Permanently", role: .destructive) {
                     deleteSelected()
                 }.disabled(selection.isEmpty || workspace.busy)

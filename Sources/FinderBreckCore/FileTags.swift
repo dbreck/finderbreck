@@ -15,18 +15,31 @@ public enum FileTags {
     }
     private static func name(_ raw: String) -> String { raw.components(separatedBy: "\n")[0] }
     public static func labels(_ url: URL) throws -> [String] { try records(url).map(display) }
-    public static func colorIndices(at url: URL) -> [Color] {
+    public static func colorIndices(at url: URL) -> [Color] { summary(at: url).colors }
+    /// Names and colors for display. Never throws, and reads one attribute.
+    public static func summary(at url: URL) -> (names: [String], colors: [Color]) {
         var bytes = Data(count: 8192)
         let size = bytes.withUnsafeMutableBytes { getxattr(url.path, key, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) }
         guard size > 0,
               let tags = try? PropertyListSerialization.propertyList(from: bytes.prefix(size), format: nil) as? [String] else {
-            return []
+            return ([], [])
         }
-        return tags.compactMap { raw in
+        return (tags.map(name), tags.compactMap { raw in
             let fields = raw.components(separatedBy: "\n")
             guard fields.count == 2, let idx = Int(fields[1]), let color = Color(rawValue: idx), color != .none else { return nil }
             return color
-        }
+        })
+    }
+    /// Adds the standard tag for a color, or removes every tag that shows it, whatever it is called.
+    public static func preview(urls: [URL], color: Color, adding: Bool) throws -> OperationPlan {
+        let suffix = "\n" + String(color.rawValue)
+        return OperationPlan(operations: try urls.compactMap { url in
+            let identity = try FileIdentity(url: url), before = try records(url)
+            let after: [String]
+            if adding { after = before.contains { $0.hasSuffix(suffix) } ? before : before.filter { name($0) != color.title } + [color.title + suffix] }
+            else { after = before.filter { !$0.hasSuffix(suffix) } }
+            return before == after ? nil : .setTags(source: url, identity: identity, expected: before, tags: after)
+        })
     }
     public static func read(_ url: URL) throws -> [String] {
         try records(url).map(name).sorted()

@@ -3,204 +3,57 @@ import AppKit
 import Observation
 import FinderBreckCore
 
-struct BrowserItem: Identifiable, Sendable {
-    var id: URL { url }
-    let url: URL
-    let directory: Bool
-    let link: Bool
-    let size: Int64
-    let modified: Date
-    var created: Date = .distantPast
-    let kind: String
-    var tagColors: [FileTags.Color] = []
-    var name: String { url.lastPathComponent }
-    var ext: String { directory ? "" : url.pathExtension.lowercased() }
-    var sizeLabel: String { directory ? "—" : ByteCountFormatter.string(fromByteCount: size, countStyle: .file) }
-}
-
-enum BrowserSort: String, CaseIterable, Codable { case name = "Name", modified = "Modified", size = "Size", kind = "Kind" }
-enum BrowserViewMode: String, CaseIterable, Codable { case list = "List", icons = "Icons", columns = "Columns" }
-
-@Observable @MainActor final class BrowserTab: Identifiable {
-    let id = UUID()
-    var url: URL
-    var items: [BrowserItem] = []
-    var selection: Set<URL> = []
-    var filter = "" {
-        didSet {
-            if viewMode == .columns && !filter.isEmpty {
-                columnSelection = columnSelection.filter { $0.name.localizedStandardContains(filter) }
-                selection.formIntersection(Set(columnSelection.map(\.url)))
-            }
-        }
-    }
-    var showHidden = false
-    var foldersFirst = true
-    var groupListByKind = false
-    var sort: BrowserSort = .name
-    var ascending = true
-    var viewMode: BrowserViewMode = .list {
-        didSet {
-            if oldValue != viewMode {
-                preferences?.set(viewMode.rawValue, forKey: preferenceKey + ".viewMode")
-                let listedURLs = Set(items.map(\.url))
-                let retained = columnSelection.filter { listedURLs.contains($0.url) }
-                columnRoot = viewMode == .columns ? url : nil
-                if oldValue == .columns { selection = Set(retained.map(\.url)) }
-                columnSelection = viewMode == .columns ? items.filter { selection.contains($0.url) } : []
-            }
-        }
-    }
-    @ObservationIgnored private let preferences: UserDefaults?
-    @ObservationIgnored private let preferenceKey: String
-    var columnWidths: [String: Double] = [:]
-    func columnWidth(for directory: URL) -> Double { columnWidths[directory.standardizedFileURL.path] ?? 220 }
-    func setColumnWidth(_ width: Double, for directory: URL) {
-        guard width.isFinite else { return }
-        let key = directory.standardizedFileURL.path
-        if columnWidths[key] == nil && columnWidths.count >= 128 { columnWidths = [:] }
-        columnWidths[key] = min(480, max(160, width))
-        preferences?.set(columnWidths, forKey: preferenceKey + ".columnWidths")
-    }
-    var columnRoot: URL?
-    var columnSelection: [BrowserItem] = []
-    var reloadRevision = 0
-    var columnDirectories: [URL] { ColumnPath.directories(root: columnRoot ?? url, current: url) }
-    func selectInColumn(_ values: [BrowserItem], directory: URL) {
-        let destination = ColumnPath.destination(directory: directory, selected: values.map { ($0.url, $0.directory) })
-        let newSelection = Set(values.map(\.url))
-        if destination != url {
-            history.append(url)
-            future = []
-            url = destination
-            filter = ""
-            columnSelection = values
-            selection = newSelection
-            reload()
-            onNavigate?(destination)
-        } else {
-            columnSelection = values
-            selection = newSelection
-        }
-    }
-    var history: [URL] = []
-    var future: [URL] = []
-    var loading = false
-    var error: String?
-    private var generation = UUID()
-    @ObservationIgnored private var watcher: DirectoryObserver?
-    @ObservationIgnored private var watchedURL: URL?
-    @ObservationIgnored private var refreshTask: Task<Void, Never>?
-    @ObservationIgnored private var watcherTask: Task<Void, Never>?
-    private func observeDirectory() {
-        guard watchedURL != url || (watcher == nil && watcherTask == nil) else { return }
-        let directory = url
-        watchedURL = directory; watcher = nil; watcherTask?.cancel()
-        let changed: @Sendable () -> Void = { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, self.url == directory else { return }
-                self.refreshTask?.cancel()
-                self.refreshTask = Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(150))
-                    guard !Task.isCancelled else { return }
-                    guard let self else { return }
-                    // The path may now refer to a different entry, or be temporarily missing.
-                    self.watcher = nil; self.watchedURL = nil
-                    self.watcherTask?.cancel(); self.watcherTask = nil
-                    self.reload()
-                }
-            }
-        }
-        watcherTask = Task { [weak self] in
-            // Opening even an O_EVTONLY descriptor can block on cloud/network providers.
-            let observer = await Task.detached(priority: .utility) {
-                DirectoryObserver(url: directory, changed: changed)
-            }.value
-            guard !Task.isCancelled, let self, self.url == directory else { return }
-            self.watcher = observer; self.watcherTask = nil
-        }
-    }
-    init(_ url: URL, preferences: UserDefaults? = nil, preferenceKey: String = "browser") {
-        self.url = url; self.preferences = preferences; self.preferenceKey = preferenceKey
-        if let raw = preferences?.string(forKey: preferenceKey + ".viewMode"), let mode = BrowserViewMode(rawValue: raw) {
-            viewMode = mode
-            columnRoot = mode == .columns ? url : nil
-        }
-        if let saved = preferences?.dictionary(forKey: preferenceKey + ".columnWidths") as? [String: Double] {
-            columnWidths = saved.filter { $0.value.isFinite && (160...480).contains($0.value) }
-        }
-        reload()
-    }
-    var selected: [BrowserItem] { (viewMode == .columns && !columnSelection.isEmpty ? columnSelection : visible).filter { selection.contains($0.url) } }
-    var visible: [BrowserItem] {
-        items.filter { filter.isEmpty || $0.name.localizedStandardContains(filter) }.sorted { a,b in
-            if a.url == b.url { return false }
-            if foldersFirst && a.directory != b.directory { return a.directory }
-            let comparison: ComparisonResult
-            switch sort {
-            case .name: comparison = a.name.localizedStandardCompare(b.name)
-            case .modified: comparison = a.modified == b.modified ? .orderedSame : (a.modified < b.modified ? .orderedAscending : .orderedDescending)
-            case .size: comparison = a.size == b.size ? .orderedSame : (a.size < b.size ? .orderedAscending : .orderedDescending)
-            case .kind: comparison = a.kind.localizedStandardCompare(b.kind)
-            }
-            // Stable tie-breaker also makes descending comparisons strictly ordered
-            // when localized names compare equal (case or Unicode equivalents).
-            let ordered = comparison == .orderedSame ? a.url.path < b.url.path : comparison == .orderedAscending
-            return ascending ? ordered : !ordered
-        }
-    }
-    @ObservationIgnored var onNavigate: ((URL) -> Void)?
-    func navigate(_ destination: URL) {
-        if destination != url { history.append(url); future = []; url = destination }
-        columnSelection = []; selection = []; filter = ""; reload()
-        onNavigate?(destination)
-    }
-    func back() { guard let previous = history.popLast() else { return }; future.append(url); url = previous; columnSelection = []; selection = []; filter = ""; reload() }
-    func forward() { guard let next = future.popLast() else { return }; history.append(url); url = next; columnSelection = []; selection = []; filter = ""; reload() }
-    func reload() {
-        observeDirectory()
-        reloadRevision += 1
-        let token = UUID(); generation = token; loading = true; error = nil
-        let directory = url, hidden = showHidden
-        Task {
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<[BrowserItem], Error> in
-                Result {
-                    let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey, .creationDateKey, .localizedTypeDescriptionKey]
-                    return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys), options: hidden ? [] : [.skipsHiddenFiles]).map { url in
-                        let v = try url.resourceValues(forKeys: keys)
-                        return BrowserItem(url: url, directory: v.isDirectory == true || (v.isSymbolicLink == true && ((try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true)), link: v.isSymbolicLink == true, size: Int64(v.fileSize ?? 0), modified: v.contentModificationDate ?? .distantPast, created: v.creationDate ?? .distantPast, kind: v.localizedTypeDescription ?? "File", tagColors: FileTags.colorIndices(at: url))
-                    }
-                }
-            }.value
-            guard generation == token else { return }; loading = false
-            switch result {
-            case .success(let list):
-                items = list
-                if viewMode != .columns || columnSelection.isEmpty { selection.formIntersection(Set(list.map(\.url))) }
-            case .failure(let problem): items = []; error = problem.localizedDescription
-            }
-        }
-    }
-}
-
 @Observable @MainActor final class BrowserPane {
     var tabs: [BrowserTab]
     var activeID: UUID
     let preferenceKey: String
     let preferences: UserDefaults
-    init(_ url: URL, preferenceKey: String, preferences: UserDefaults = .standard) {
+    @ObservationIgnored let folderViews: FolderViews
+    private var closed: [(url: URL, arrangement: FolderArrangement, index: Int)] = []
+    var canReopen: Bool { !closed.isEmpty }
+    init(_ url: URL, preferenceKey: String, preferences: UserDefaults = .standard, folderViews: FolderViews? = nil) {
         self.preferenceKey = preferenceKey; self.preferences = preferences
-        let tab = BrowserTab(url, preferences: preferences, preferenceKey: preferenceKey)
+        let views = folderViews ?? FolderViews(preferences: preferences)
+        self.folderViews = views
+        let tab = BrowserTab(url, preferences: preferences, preferenceKey: preferenceKey, folderViews: views)
         tabs = [tab]; activeID = tab.id
     }
     var tab: BrowserTab { tabs.first { $0.id == activeID } ?? tabs[0] }
     @ObservationIgnored var onNavigate: ((URL) -> Void)?
-    func add(_ url: URL? = nil) {
-        let next = BrowserTab(url ?? tab.url, preferences: preferences, preferenceKey: preferenceKey)
+    func make(_ url: URL, arrangement: FolderArrangement? = nil) -> BrowserTab {
+        let next = BrowserTab(url, preferences: preferences, preferenceKey: preferenceKey, folderViews: folderViews, arrangement: arrangement)
         next.onNavigate = onNavigate
-        tabs.append(next); activeID = next.id
+        return next
     }
-    func close(_ id: UUID) { guard tabs.count > 1 else { return }; tabs.removeAll { $0.id == id }; if activeID == id { activeID = tabs[0].id } }
+    /// New tabs keep the current tab's view, sorting and hidden-file setting.
+    @discardableResult func add(_ url: URL? = nil, selecting: [URL] = []) -> BrowserTab {
+        let next = make(url ?? tab.url, arrangement: tab.inheritableArrangement)
+        tabs.append(next); activeID = next.id
+        if !selecting.isEmpty { next.select(paths: Set(selecting.map(\.path))) }
+        return next
+    }
+    func close(_ id: UUID) {
+        guard tabs.count > 1, let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        closed.append((tabs[index].url, tabs[index].inheritableArrangement, index))
+        if closed.count > 20 { closed.removeFirst() }
+        tabs.remove(at: index)
+        // The neighbour takes over, so closing several tabs in a row stays in place.
+        if activeID == id { activeID = tabs[min(index, tabs.count - 1)].id }
+    }
+    func closeOthers(_ id: UUID) {
+        guard tabs.contains(where: { $0.id == id }) else { return }
+        activeID = id
+        for other in tabs.map(\.id) where other != id { close(other) }
+    }
+    func reopenClosed() {
+        guard let last = closed.popLast() else { return }
+        let tab = make(last.url, arrangement: last.arrangement)
+        tabs.insert(tab, at: min(last.index, tabs.count)); activeID = tab.id
+    }
+    func cycle(by step: Int) {
+        guard tabs.count > 1, let index = tabs.firstIndex(where: { $0.id == activeID }) else { return }
+        activeID = tabs[(index + step + tabs.count) % tabs.count].id
+    }
 }
 struct Favorite: Identifiable, Codable { var id = UUID(); var name: String; var path: String }
 struct TabSnapshot: Codable, Equatable {
@@ -228,6 +81,18 @@ struct WorkspaceSnapshot: Codable, Equatable {
     var layout: ModuleLayout? = nil
 }
 
+/// Everything a window can present, one at a time, from anywhere that knows the workspace.
+enum WindowSheet {
+    case search, queue, trash, tabSets, processes, compareFolders
+    case transfer(TransferRequest), archive(ArchiveRequest), convert(ImageConversionRequest), edit(TextEditorRequest), analysis(AnalysisRequest)
+    case batchRename([URL]), tags([URL]), permissions([URL]), openWith([URL])
+    case compareFiles(URL, URL), git(URL)
+    case favorite(SidebarNode, group: UUID?, isNew: Bool)
+}
+struct PresentedSheet: Identifiable { let id = UUID(); let kind: WindowSheet }
+/// A text field the keyboard was sent to.
+enum PaneField { case filter, path }
+
 @Observable @MainActor final class Workspace {
     @ObservationIgnored let preferences: UserDefaults
     var presets: [String: WorkspaceSnapshot] = [:]
@@ -247,18 +112,51 @@ struct WorkspaceSnapshot: Codable, Equatable {
     var shelf: [URL] = []
     var favorites: [Favorite] = []
     var message: String?
-    var operationBusy = false
     let transfers: TransferQueue
-    var transferReview: TransferRequest?
-    var busy: Bool { operationBusy || transfers.hasPending }
-    var operationLog: [String] = []
+    var sheet: PresentedSheet?
+    var showingPalette = false
+    @ObservationIgnored weak var window: NSWindow?
+    func present(_ kind: WindowSheet) { sheet = PresentedSheet(kind: kind) }
+    func importPathFinderFavorites() {
+        let alert = NSAlert()
+        alert.messageText = "Replace the sidebar with your Path Finder favorites?"
+        alert.informativeText = "The favorites and groups you have here now will be removed."
+        alert.addButton(withTitle: "Replace"); alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        switch FavoritesStore.shared.importFromPathFinder() {
+        case .success(let count): note("Imported \(count) favorites from Path Finder")
+        case .failure(let error): message = error.localizedDescription
+        }
+    }
+    func pinToFavorites(_ folder: URL) { present(.favorite(FavoritesStore.suggestedNode(for: folder), group: nil, isNew: true)) }
+    var busy: Bool { transfers.hasPending }
+    private(set) var operationLog: [String] = []
+    /// The change behind the latest line of `operationLog`, when it can be undone from the status bar.
+    private(set) var lastChange: TransferJob?
+    func note(_ text: String, job: TransferJob? = nil) {
+        operationLog.insert(text, at: 0); lastChange = job
+        if operationLog.count > 50 { operationLog.removeLast() }
+    }
+    var showingViewOptions = false
+    /// Bumped to hand the keyboard to the active pane's files.
+    private(set) var focusRevision = 0
+    func focusFiles() { focusRevision += 1 }
+    /// The active pane moves the keyboard there, then clears this.
+    var fieldRequest: PaneField?
+    func switchPane() { guard dual else { return }; activeRight.toggle(); focusFiles() }
+    func activate(_ tab: BrowserTab) {
+        let onRight = right.tabs.contains { $0 === tab }
+        if activeRight != onRight { activeRight = onRight }
+    }
     init(preferences: UserDefaults = .standard, startPath: URL? = nil, queueJournalURL: URL? = nil, transfers: TransferQueue? = nil, restoring: WorkspaceSnapshot? = nil) {
         self.preferences = preferences
         bookmarks = preferences === UserDefaults.standard ? .shared : FolderBookmarks(preferences: preferences)
         self.transfers = transfers ?? TransferQueue(journalURL: queueJournalURL)
         let home = FileManager.default.homeDirectoryForCurrentUser
         let initial = startPath ?? ProcessInfo.processInfo.environment["FINDERBRECK_START_PATH"].map { URL(fileURLWithPath: $0) } ?? home
-        left = BrowserPane(initial, preferenceKey: "left", preferences: preferences); right = BrowserPane(initial.appendingPathComponent("Downloads"), preferenceKey: "right", preferences: preferences)
+        let views = preferences === UserDefaults.standard ? FolderViews.shared : FolderViews(preferences: preferences)
+        left = BrowserPane(initial, preferenceKey: "left", preferences: preferences, folderViews: views)
+        right = BrowserPane(initial.appendingPathComponent("Downloads"), preferenceKey: "right", preferences: preferences, folderViews: views)
         if initial != home { right.tab.navigate(initial) }
         if let data = preferences.data(forKey: "recentFolders"), let paths = try? JSONDecoder().decode([String].self, from: data) {
             recentFolders = paths.map { URL(fileURLWithPath: $0) }
@@ -282,22 +180,31 @@ struct WorkspaceSnapshot: Codable, Equatable {
     func recordRecent(_ url: URL) {
         let std = url.standardizedFileURL
         guard std.isFileURL, std.path != "/" else { return }
-        recentFolders.removeAll { $0.standardizedFileURL == std }
+        // Drilling down leaves the folder reached, not every one passed through on the way.
+        if recentFolders.first?.path == std.deletingLastPathComponent().path { recentFolders.removeFirst() }
+        recentFolders.removeAll { $0.path == std.path }
         recentFolders.insert(std, at: 0)
         if recentFolders.count > 12 { recentFolders = Array(recentFolders.prefix(12)) }
         if let data = try? JSONEncoder().encode(recentFolders.map(\.path)) {
             preferences.set(data, forKey: "recentFolders")
         }
     }
+    func clearRecents() { recentFolders = []; preferences.removeObject(forKey: "recentFolders") }
     var active: BrowserPane { activeRight && dual ? right : left }
     var other: BrowserPane { activeRight ? left : right }
     func saveFavorites() { if let data = try? JSONEncoder().encode(favorites) { preferences.set(data, forKey: "favorites") } }
     func pin() { let url = active.tab.url; guard !favorites.contains(where: { $0.path == url.path }) else { return }; favorites.append(Favorite(name: url.lastPathComponent, path: url.path)); saveFavorites() }
     func stage(_ urls: [URL]) { for url in urls where url.isFileURL && !shelf.contains(url) { shelf.append(url) }; shelfVisible = true }
-    func refresh() { for pane in [left, right] { for tab in pane.tabs { tab.reload() } } }
+    func refresh() { for pane in [left, right] { for tab in pane.tabs { tab.refresh() } } }
+    /// The app came back to the front. Only what is on screen can be out of date in a way anyone sees;
+    /// other tabs watch their folders and are listed again when they are opened.
+    func recheck() { for pane in dual ? [left, right] : [left] { pane.tab.recheck() } }
     var snapshot: WorkspaceSnapshot {
         func states(_ pane: BrowserPane) -> [TabSnapshot] {
-            pane.tabs.map { TabSnapshot(path: $0.url.path, view: $0.viewMode, hidden: $0.showHidden, sort: $0.sort, ascending: $0.ascending, foldersFirst: $0.foldersFirst, filter: $0.filter, groupListByKind: $0.groupListByKind) }
+            pane.tabs.map { tab in
+                let usual = tab.inheritableArrangement
+                return TabSnapshot(path: tab.url.path, view: usual.view, hidden: usual.showHidden, sort: usual.sort, ascending: usual.ascending, foldersFirst: usual.foldersFirst, filter: tab.filter, groupListByKind: usual.groupByKind)
+            }
         }
         return WorkspaceSnapshot(left: left.tabs.map { $0.url.path }, right: right.tabs.map { $0.url.path }, dual: dual,
             leftTabs: states(left), rightTabs: states(right),
@@ -308,7 +215,7 @@ struct WorkspaceSnapshot: Codable, Equatable {
     private func persist(_ state: WorkspaceSnapshot, key: String) {
         if let data = try? JSONEncoder().encode(state) { preferences.set(data, forKey: key) }
     }
-    func saveWorkspace() { persist(snapshot, key: "workspace"); operationLog.insert("Saved workspace", at: 0) }
+    func saveWorkspace() { persist(snapshot, key: "workspace"); note("Saved workspace") }
     func restoreWorkspace() {
         guard let data = preferences.data(forKey: "workspace"), let state = try? JSONDecoder().decode(WorkspaceSnapshot.self, from: data) else { message = "Save a workspace first."; return }
         apply(state)
@@ -326,14 +233,11 @@ struct WorkspaceSnapshot: Codable, Equatable {
         guard !state.left.isEmpty, !state.right.isEmpty else { return }
         func restore(_ pane: BrowserPane, paths: [String], states: [TabSnapshot]?, index: Int?) {
             pane.tabs = paths.enumerated().map { offset, path in
-                let tab = BrowserTab(URL(fileURLWithPath: path), preferences: preferences, preferenceKey: pane.preferenceKey)
-                if let states, states.indices.contains(offset) {
-                    let saved = states[offset]
-                    tab.viewMode = saved.view; tab.showHidden = saved.hidden; tab.sort = saved.sort
-                    tab.ascending = saved.ascending; tab.foldersFirst = saved.foldersFirst; tab.filter = saved.filter
-                    tab.groupListByKind = saved.groupListByKind ?? false
-                    tab.reload()
-                }
+                guard let states, states.indices.contains(offset) else { return pane.make(URL(fileURLWithPath: path)) }
+                let saved = states[offset]
+                let tab = pane.make(URL(fileURLWithPath: path), arrangement: FolderArrangement(view: saved.view, sort: saved.sort, ascending: saved.ascending,
+                    foldersFirst: saved.foldersFirst, groupByKind: saved.groupListByKind ?? false, showHidden: saved.hidden))
+                tab.filter = saved.filter
                 return tab
             }
             pane.activeID = pane.tabs[min(max(index ?? 0, 0), pane.tabs.count - 1)].id
@@ -346,22 +250,91 @@ struct WorkspaceSnapshot: Codable, Equatable {
         wireNavigationTracking()
     }
     func chooseFolder() { let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.directoryURL = active.tab.url; if panel.runModal() == .OK, let url = panel.url { active.tab.navigate(url) } }
-    func open(_ item: BrowserItem) {
-        let tab = active.tab, origin = active.tab.url
-        if item.directory { tab.navigate(item.url); return }
+    /// Folders open here (several open as tabs), packages and files open in their apps.
+    func open(_ items: [BrowserItem]) {
+        let folders = items.filter(\.browsable), files = items.filter { !$0.browsable }
+        openFiles(files)
+        if folders.count == 1 { active.tab.navigate(folders[0].url) }
+        else if let first = folders.first {
+            let tabs = folders.map { active.add($0.url) }
+            active.activeID = tabs[0].id
+            note("Opened “\(first.name)” and \(folders.count - 1) more in tabs")
+        }
+    }
+    func open(_ item: BrowserItem) { open([item]) }
+    private func openFiles(_ files: [BrowserItem]) {
+        guard !files.isEmpty else { return }
+        let tab = active.tab, origin = tab.url
         Task {
-            let result = await Task.detached(priority: .userInitiated) { Result { () -> (URL, Bool) in
-                let target = try FinderAlias.resolveIfAlias(item.url) ?? item.url
-                let directory = try target.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
-                return (target, directory)
+            let resolved = await Task.detached(priority: .userInitiated) { files.map { item in
+                Result { () -> (url: URL, folder: Bool) in
+                    if item.brokenLink { throw DirectoryListingError.missingOriginal(name: item.name, target: (try? FileManager.default.destinationOfSymbolicLink(atPath: item.url.path)) ?? "unknown location") }
+                    let target = try FinderAlias.resolveIfAlias(item.url) ?? item.url
+                    let values = try target.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+                    return (target, values.isDirectory == true && values.isPackage != true)
+                }
             } }.value
-            // A slow provider must not redirect a tab the user has since navigated.
-            guard tab.url == origin else { return }
-            switch result {
-            case .success(let (target, directory)):
-                if directory { tab.navigate(target) } else { NSWorkspace.shared.open(target) }
-            case .failure(let error): message = error.localizedDescription
+            // One request per app, so ten selected images arrive in one Preview window.
+            var byApp: [URL: [URL]] = [:]
+            for result in resolved {
+                switch result {
+                case .success(let (target, folder)):
+                    // A slow provider must not redirect a tab the user has since navigated.
+                    if folder { if tab.url == origin { tab.navigate(target) } }
+                    else if target.pathExtension.lowercased() != "app", let app = NSWorkspace.shared.urlForApplication(toOpen: target) { byApp[app, default: []].append(target) }
+                    else { NSWorkspace.shared.open(target) }
+                case .failure(let error): message = error.localizedDescription
+                }
             }
+            for (app, urls) in byApp {
+                NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: .init()) { _, error in
+                    if let error { Task { @MainActor in self.message = error.localizedDescription } }
+                }
+            }
+        }
+    }
+    enum Place { case here, newTab, otherPane }
+    /// ⌘-click opens a new tab and ⌥-click uses the other pane.
+    static var clickedPlace: Place {
+        let flags = NSEvent.modifierFlags
+        return flags.contains(.command) ? .newTab : flags.contains(.option) ? .otherPane : .here
+    }
+    /// Goes to this exact path, keeping a link's own path.
+    func go(to folder: URL, in place: Place = .here) {
+        switch place {
+        case .here: active.tab.navigate(folder)
+        case .newTab: active.add(folder)
+        case .otherPane: dual = true; other.tab.navigate(folder)
+        }
+    }
+    /// Goes to a saved shortcut. These are often links, so this lands in the real folder: the path bar,
+    /// copied paths and the terminal then all agree on where you are.
+    func visit(_ url: URL, in place: Place = .here) {
+        if place == .otherPane { dual = true }
+        let pane = place == .otherPane ? other : active
+        let tab = pane.tab, origin = tab.url
+        Task {
+            let target = await Task.detached(priority: .userInitiated) { DirectoryListing.linkTarget(of: url) }.value ?? url
+            if place == .newTab { pane.add(target) }
+            else if tab.url == origin { tab.navigate(target) }
+        }
+    }
+    /// Shows items selected in the folder that holds them.
+    func reveal(_ urls: [URL], newTab: Bool = true) {
+        guard let first = urls.first else { return }
+        let parent = first.deletingLastPathComponent(), siblings = urls.filter { $0.deletingLastPathComponent().path == parent.path }
+        let tab: BrowserTab
+        if active.tab.url.path == parent.path { tab = active.tab; tab.filter = ""; tab.select(paths: Set(siblings.map(\.path))) }
+        else if newTab { tab = active.add(parent, selecting: siblings) }
+        else { tab = active.tab; tab.navigate(parent, selecting: siblings) }
+        if !tab.showHidden && siblings.contains(where: { $0.lastPathComponent.hasPrefix(".") }) { tab.toggleHidden() }
+    }
+    func showOriginal(of item: BrowserItem) {
+        Task {
+            let original = await Task.detached(priority: .userInitiated) {
+                item.link ? DirectoryListing.resolved(item.url) : (try? FinderAlias.resolveIfAlias(item.url)) ?? nil
+            }.value
+            if let original { reveal([original]) } else { message = "The original of “\(item.name)” can’t be found." }
         }
     }
     func copyPaths(as style: PathCopyFormat = .posix, urls explicit: [URL]? = nil) {
@@ -370,7 +343,7 @@ struct WorkspaceSnapshot: Codable, Equatable {
         let formatted = PathFormatter.format(targets, as: style, relativeTo: active.tab.url)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(formatted, forType: .string)
-        operationLog.insert("Copied \(targets.count == 1 ? style.rawValue : "\(targets.count) paths (\(style.rawValue))")", at: 0)
+        note("Copied \(targets.count == 1 ? style.rawValue : "\(targets.count) paths (\(style.rawValue))")")
     }
     @ObservationIgnored var cutPasteboardChangeCount: Int?
     func copyFiles(urls explicit: [URL]? = nil) {
@@ -379,7 +352,7 @@ struct WorkspaceSnapshot: Codable, Equatable {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects(targets.map { $0 as NSURL })
         cutPasteboardChangeCount = nil
-        operationLog.insert("Copied \(targets.count) \(targets.count == 1 ? "item" : "items")", at: 0)
+        note("Copied \(targets.count) \(targets.count == 1 ? "item" : "items")")
     }
     func cutFiles(urls explicit: [URL]? = nil) {
         let targets = explicit ?? active.tab.selected.map(\.url)
@@ -387,76 +360,53 @@ struct WorkspaceSnapshot: Codable, Equatable {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects(targets.map { $0 as NSURL })
         cutPasteboardChangeCount = NSPasteboard.general.changeCount
-        operationLog.insert("Cut \(targets.count) \(targets.count == 1 ? "item" : "items") (⌘V to move)", at: 0)
+        note("Cut \(targets.count) \(targets.count == 1 ? "item" : "items") (⌘V to move)")
     }
+    /// Paste with the review sheet first.
     func pasteFiles() {
-        let urls = (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        guard !urls.isEmpty else { message = "The clipboard contains no file URLs."; return }
+        let urls = Self.clipboardFiles()
+        guard !urls.isEmpty else { message = "There are no files on the clipboard."; return }
         transfer(urls, to: active.tab.url, move: false)
     }
-    func pasteFilesSmart(forceMove: Bool = false) {
-        let pb = NSPasteboard.general
-        let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        guard !urls.isEmpty else { return }
-        let shouldMove = forceMove || (cutPasteboardChangeCount != nil && pb.changeCount == cutPasteboardChangeCount)
-        let destination = active.tab.url.standardizedFileURL
-        // If copying into the exact same folder, auto-duplicate with Keep Both (just like Finder ⌘C + ⌘V)
-        let sameFolderCopy = !shouldMove && urls.contains { $0.standardizedFileURL.deletingLastPathComponent() == destination }
-        let policy: ConflictPolicy = sameFolderCopy ? .keepBoth : .stop
-
-        Task {
-            let result = await Task.detached(priority: .userInitiated) {
-                Result { try TransferPreview.make(sources: urls, destination: destination, move: shouldMove, policy: policy) }
-            }.value
-            switch result {
-            case .success(let preview):
-                guard !preview.plan.operations.isEmpty else { return }
-                if shouldMove { cutPasteboardChangeCount = nil }
-                run(preview.plan, label: shouldMove ? "Move" : "Paste")
-            case .failure:
-                // On any collision or validation issue, open the interactive review sheet so user can resolve safely.
-                transferReview = TransferRequest(sources: urls, destination: destination, move: shouldMove, policy: .stop)
-            }
-        }
-    }
-    func revealExternalURLs(_ urls: [URL]) {
-        let valid = urls.map(\.standardizedFileURL).filter { $0.isFileURL }
-        guard let first = valid.first else { return }
-        var isDir: ObjCBool = false
-        let exists = FileManager.default.fileExists(atPath: first.path, isDirectory: &isDir)
-
-        if valid.count == 1 && exists && isDir.boolValue {
-            if active.tab.url.standardizedFileURL != first {
-                active.add(first)
-            }
-            NSApp.activate(ignoringOtherApps: true)
+    /// Files are copied, or moved after Cut. Artwork copied from another app becomes a new file.
+    func pasteFilesSmart(forceMove: Bool = false, into folder: URL? = nil) {
+        let board = NSPasteboard.general, destination = folder ?? active.tab.url
+        let urls = Self.clipboardFiles()
+        guard !urls.isEmpty else {
+            if let artwork = Self.clipboardArtwork() { pasteArtwork(artwork, into: destination, tab: active.tab) }
             return
         }
-
-        let parent = first.deletingLastPathComponent().standardizedFileURL
-        if active.tab.url.standardizedFileURL != parent {
-            active.add(parent)
+        let move = forceMove || (cutPasteboardChangeCount != nil && board.changeCount == cutPasteboardChangeCount)
+        // Pasting back into the same folder makes a copy beside the original.
+        let here = urls.contains { $0.deletingLastPathComponent().path == destination.path }
+        place(urls, into: destination, move: move, policy: here && !move ? .keepBoth : .stop, label: move ? "Move" : "Paste") { [self] in
+            if move { cutPasteboardChangeCount = nil }
         }
-        let targetTab = active.tab
-        let toSelect = Set(valid)
-        targetTab.selection = toSelect
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(200))
-            targetTab.selection = toSelect
-            if targetTab.viewMode == .columns {
-                let matching = targetTab.visible.filter { toSelect.contains($0.url.standardizedFileURL) }
-                if !matching.isEmpty {
-                    targetTab.columnSelection = matching
-                }
-            }
+    }
+    /// Requests from other apps. "Reveal" selects the item in its parent; "open" goes inside folders.
+    func revealExternalURLs(_ urls: [URL], selecting: Bool = false) {
+        let files = urls.filter(\.isFileURL).map(\.standardizedFileURL)
+        guard !files.isEmpty else { return }
+        let inside = selecting ? [] : files.filter { url in
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            return (values?.isDirectory == true && values?.isPackage != true) || DirectoryListing.linkTarget(of: url)?.hasDirectoryPath == true
         }
+        for folder in inside where active.tab.url.path != folder.path { active.add(folder) }
+        let rest = files.filter { !inside.contains($0) }
+        if !rest.isEmpty { reveal(rest) }
         NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
     }
 
-    func terminal() {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { message = "Terminal could not be found."; return }
-        NSWorkspace.shared.open([active.tab.url], withApplicationAt: app, configuration: .init()) { _, error in
-            if let error { Task { @MainActor in self.message = error.localizedDescription } }
-        }
+    /// Runs a command in the built-in terminal, where its output stays next to the files.
+    func runInTerminal(_ command: String, at folder: URL) {
+        shellVisible = true
+        if shell.run(command, at: folder) { note("Ran \(command)") }
+        else { message = "The terminal is busy with another command. Stop it with Control-C, then try again." }
+    }
+    func terminal(at folder: URL? = nil) {
+        let installed = DevAppLauncher.installedTerminals()
+        guard let app = DevAppLauncher.preferred(from: installed, key: DevAppLauncher.terminalKey) else { message = "No terminal app could be found."; return }
+        DevAppLauncher.open(folder ?? active.tab.url, in: app)
     }
 }

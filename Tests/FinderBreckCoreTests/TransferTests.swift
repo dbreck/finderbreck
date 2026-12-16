@@ -76,6 +76,32 @@ final class TransferTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: destination.appendingPathComponent("first").path))
         XCTAssertEqual(try String(contentsOf: destination.appendingPathComponent("second")), "fixture")
     }
+    @MainActor func testQuickActionsPassAWaitingCopyUnlessTheyTouchItsFiles() async throws {
+        let source = try file("source"), other = try file("other"), destination = try folder("destination")
+        let queue = TransferQueue()
+        let copy = queue.enqueue(.init(operations: [.copy(source: source, destination: destination.appendingPathComponent("copy"))]), label: "Copy", paused: true)
+        let rename = queue.enqueue(.init(operations: [.rename(source: other, newName: "renamed")]), label: "Rename")
+        let renamed = await rename.completion()
+        XCTAssertTrue(renamed)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("renamed").path))
+        let risky = queue.enqueue(.init(operations: [.rename(source: destination, newName: "elsewhere")]), label: "Rename")
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(risky.states, [.pending], "The copy still needs this folder")
+        queue.togglePause(copy)
+        let finished = await risky.completion()
+        XCTAssertTrue(finished); XCTAssertEqual(copy.states, [.completed])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("elsewhere/copy").path))
+    }
+    @MainActor func testLargeJobsFinishOnRecordWithoutSavingEveryStep() async throws {
+        let journal = root.appendingPathComponent("journal.json"), destination = try folder("destination")
+        let sources = try (0..<400).map { try file("item-\($0)") }
+        let queue = TransferQueue(journalURL: journal)
+        let job = queue.enqueue(.init(operations: sources.map { .move(source: $0, destination: destination.appendingPathComponent($0.lastPathComponent)) }), label: "Move")
+        let finished = await job.completion()
+        XCTAssertTrue(finished); XCTAssertEqual(job.undoOperations.count, 400)
+        let restored = TransferQueue(journalURL: journal).jobs[0]
+        XCTAssertEqual(restored.completedCount, 400); XCTAssertEqual(restored.undoOperations.count, 400)
+    }
     @MainActor func testResumeAndFailedPreflightLeaveSourcesIntact() async throws {
         let source = try file("source"), destination = try folder("destination")
         let queue = TransferQueue()

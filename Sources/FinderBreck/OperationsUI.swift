@@ -3,80 +3,237 @@ import AppKit
 import FinderBreckCore
 
 extension Workspace {
-    @discardableResult func run(_ plan: OperationPlan, label: String, paused: Bool = false) -> TransferJob {
-        transfers.enqueue(plan, label: label, paused: paused)
+    /// Runs a plan and returns once the tabs have caught up with it. True when everything completed.
+    @discardableResult func perform(_ plan: OperationPlan, label: String, paused: Bool = false) async -> Bool {
+        await settle(transfers.enqueue(plan, label: label, paused: paused))
     }
+    @discardableResult func run(_ plan: OperationPlan, label: String, paused: Bool = false) -> TransferJob {
+        let job = transfers.enqueue(plan, label: label, paused: paused)
+        Task { await settle(job) }
+        return job
+    }
+    @discardableResult private func settle(_ job: TransferJob) async -> Bool {
+        let completed = await job.completion()
+        for (operation, state) in zip(job.plan.operations, job.states) where state == .completed { follow(operation) }
+        catchUp(with: job.plan)
+        note(job.outcome, job: job)
+        if !job.cancelRequested, let reason = job.errors.min(by: { $0.key < $1.key })?.value { message = reason }
+        return completed
+    }
+    /// Folders watch themselves, but waiting for the system to say so makes every action feel late.
+    private func catchUp(with plan: OperationPlan) {
+        let touched = Set(plan.operations.flatMap { [$0.source, $0.destination].compactMap { $0?.deletingLastPathComponent().path } })
+        for tab in left.tabs + right.tabs {
+            let columns = tab.viewMode == .columns ? tab.columnDirectories.dropLast() : []
+            if columns.contains(where: { touched.contains($0.path) }) { tab.refresh() }
+            else if touched.contains(tab.url.path) || tab.realLocation.map({ touched.contains($0.path) }) == true { tab.reload() }
+        }
+    }
+    /// Tabs showing a folder that moved go with it. Tabs showing one that was removed step back out.
+    private func follow(_ operation: FileOperation) {
+        let tabs = (left.tabs + right.tabs)
+        switch operation {
+        case .rename(let old, _), .move(let old, _), .undoMove(let old, _, _):
+            for tab in tabs { tab.follow(old, to: operation.destination) }
+        case .trash(let gone, _, _), .deletePermanent(let gone, _):
+            for tab in tabs { tab.leave(gone) }
+        default: break
+        }
+    }
+
+    // MARK: Undo
+
+    var undoable: TransferJob? { transfers.jobs.last { $0.canUndo && !$0.isUndo } }
+    /// Only what was undone last. A new change ends the chance to redo, as everywhere else.
+    var redoable: TransferJob? {
+        for job in transfers.jobs.reversed() where job.finished {
+            if job.isUndo && job.canUndo { return job }
+            if !job.isUndo && !job.isRedo { return nil }
+        }
+        return nil
+    }
+    func undo(_ job: TransferJob? = nil) { if let job = job ?? undoable, let reversed = transfers.undoMoves(job) { Task { await settle(reversed) } } }
+    func redo() { if let job = redoable, let repeated = transfers.undoMoves(job) { Task { await settle(repeated) } } }
+
+    // MARK: Copying and moving
+
+    static func clipboardFiles() -> [URL] { (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? [] }
+    static var clipboardHasFiles: Bool { NSPasteboard.general.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) }
+    static var canPaste: Bool { clipboardHasFiles || clipboardArtwork() != nil }
+
+    /// Opens the review sheet. `drop` and paste go straight ahead when there is nothing to decide.
     func transfer(_ urls: [URL], to destination: URL, move: Bool) {
         guard !urls.isEmpty else { return }
-        transferReview = TransferRequest(sources: urls, destination: destination, move: move)
+        present(.transfer(TransferRequest(sources: urls, destination: destination, move: move)))
     }
-    func confirmMove(_ urls: [URL], to destination: URL) {
+    func drop(_ urls: [URL], into destination: URL, move: Bool) {
+        let here = urls.allSatisfy { $0.deletingLastPathComponent().path == destination.path }
+        place(urls, into: destination, move: move, policy: here && !move ? .keepBoth : .stop, label: move ? "Move" : "Copy")
+    }
+    /// Moves within a disk and copies between disks. Option copies, Command moves.
+    static func movesOnDrop(_ file: URL, onto folder: URL) -> Bool {
+        let flags = NSEvent.modifierFlags
+        return !flags.contains(.option) && (flags.contains(.command) || FileCommands.sameVolume(file, folder))
+    }
+    /// Files dropped on a folder that isn't a list of files: a tab, the path, a favorite.
+    @discardableResult func drop(_ urls: [URL], onto folder: URL) -> Bool {
+        let files = urls.filter { $0.isFileURL && $0.path != folder.path && !folder.path.hasPrefix($0.path + "/") }
+        guard !files.isEmpty else { return false }
+        let move = Self.movesOnDrop(files[0], onto: folder)
+        if move && files.allSatisfy({ $0.deletingLastPathComponent().path == folder.path }) { return false }
+        drop(files, into: folder, move: move)
+        return true
+    }
+    func duplicate(_ urls: [URL]) {
+        guard let folder = urls.first?.deletingLastPathComponent() else { return }
+        place(urls, into: folder, move: false, policy: .keepBoth, label: "Duplicate")
+    }
+    /// Starts at once when nothing is in the way. A name that is already taken opens the review sheet.
+    func place(_ urls: [URL], into destination: URL, move: Bool, policy: ConflictPolicy = .stop, label: String, started: @escaping () -> Void = {}) {
         guard !urls.isEmpty else { return }
-        let alert = NSAlert(); alert.messageText = "Move \(urls.count) items?"; alert.informativeText = "Destination: \(destination.path)\n\nOriginals will leave their current locations. Existing destination items will never be overwritten."
-        alert.addButton(withTitle: "Move"); alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { transfer(urls, to: destination, move: true) }
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try TransferPreview.make(sources: urls, destination: destination, move: move, policy: policy) }
+            }.value
+            switch result {
+            case .success(let preview):
+                guard !preview.plan.operations.isEmpty else { return }
+                started()
+                let showing = [left.tab, right.tab].filter { $0.url.path == destination.path }.map { (tab: $0, selection: $0.selection) }
+                guard await perform(preview.plan, label: label) else { return }
+                let arrived = Set(preview.plan.operations.map(\.destination.path))
+                // A long copy must not pull the selection away from whatever the user has moved on to.
+                for (tab, selection) in showing where tab.url.path == destination.path && tab.selection == selection { tab.select(paths: arrived) }
+            case .failure(FileEngineError.destinationExists):
+                transfer(urls, to: destination, move: move)
+            case .failure(let error): message = error.localizedDescription
+            }
+        }
     }
-    func createFolder(_ name: String) {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else { message = "Enter a single valid folder name."; return }
-        run(OperationPlan(operations: [.createDirectory(active.tab.url.appendingPathComponent(name))]), label: "Created folder")
+
+    // MARK: Creating
+
+    /// "New Folder", "New Folder 2"… whichever is free.
+    nonisolated static func freeName(for name: String, in folder: URL) -> URL {
+        let stem = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+        var candidate = folder.appendingPathComponent(name), number = 2
+        var info = stat()
+        while lstat(candidate.path, &info) == 0 {
+            candidate = folder.appendingPathComponent("\(stem) \(number)" + (ext.isEmpty ? "" : "." + ext)); number += 1
+        }
+        return candidate
     }
-    func createFile(_ name: String) {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else { message = "Enter a single valid filename."; return }
-        run(OperationPlan(operations: [.createFile(active.tab.url.appendingPathComponent(name))]), label: "New file")
+    /// Creates the folder first and asks for its name in place. `containing` moves those files into it.
+    func newFolder(in folder: URL, tab: BrowserTab, containing urls: [URL] = []) {
+        tab.showColumn(folder)
+        Task {
+            let target = await Task.detached(priority: .userInitiated) { Self.freeName(for: "New Folder", in: folder) }.value
+            let moves = urls.map { FileOperation.move(source: $0, destination: target.appendingPathComponent($0.lastPathComponent)) }
+            tab.select(paths: [target.path], renaming: true)
+            if !(await perform(OperationPlan(operations: [.createDirectory(target)] + moves), label: urls.isEmpty ? "New Folder" : "New Folder with Items")) { tab.renameRequest = nil }
+        }
     }
-    func createAliases(inOtherPane: Bool = false) {
+    func newFile(_ template: FileTemplate, in folder: URL, tab: BrowserTab) {
+        write(Data(template.contents.utf8), named: template.name, in: folder, tab: tab)
+    }
+    private func write(_ data: Data, named name: String, in folder: URL, tab: BrowserTab) {
+        tab.showColumn(folder)
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { () -> URL in
+                    let target = Self.freeName(for: name, in: folder)
+                    try data.write(to: target, options: .withoutOverwriting)
+                    return target
+                }
+            }.value
+            switch result {
+            case .success(let target):
+                tab.select(paths: [target.path], renaming: true); tab.reload()
+                note("Created “\(target.lastPathComponent)”")
+            case .failure(let error): message = error.localizedDescription
+            }
+        }
+    }
+    /// Artwork copied from a design tool, a browser or a screenshot, ready to become a file.
+    static func clipboardArtwork() -> (name: String, data: Data)? {
+        let board = NSPasteboard.general
+        guard !clipboardHasFiles else { return nil }
+        if let text = board.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), text.hasSuffix("</svg>"),
+           text.hasPrefix("<svg") || text.hasPrefix("<?xml") { return ("pasted.svg", Data((text + "\n").utf8)) }
+        if let png = board.data(forType: .png) { return ("pasted.png", png) }
+        if let tiff = board.data(forType: .tiff), let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { return ("pasted.png", png) }
+        return nil
+    }
+    func pasteArtwork(_ artwork: (name: String, data: Data), into folder: URL, tab: BrowserTab) { write(artwork.data, named: artwork.name, in: folder, tab: tab) }
+
+    /// Beside each original when `folder` is nil.
+    func createAliases(of urls: [URL], in folder: URL? = nil) {
         do {
-            let plan = try FinderAlias.preview(sources: active.tab.selected.map(\.url), destination: inOtherPane ? other.tab.url : nil)
-            if !plan.operations.isEmpty { run(plan, label: "Create aliases") }
+            let plan = try FinderAlias.preview(sources: urls, destination: folder)
+            if !plan.operations.isEmpty { run(plan, label: "Create Alias") }
         } catch { message = error.localizedDescription }
     }
-    func createLinks() {
-        guard dual else { return }
-        let operations = active.tab.selected.map { FileOperation.symbolicLink(source: $0.url, destination: other.tab.url.appendingPathComponent($0.name + " link")) }
-        if !operations.isEmpty { run(OperationPlan(operations: operations), label: "Symbolic links") }
+    func createLinks(to urls: [URL], in folder: URL) {
+        let here = urls.contains { $0.deletingLastPathComponent().path == folder.path }
+        Task {
+            let plan = await Task.detached(priority: .userInitiated) {
+                OperationPlan(operations: urls.map { .symbolicLink(source: $0, destination: Self.freeName(for: $0.lastPathComponent + (here ? " link" : ""), in: folder)) })
+            }.value
+            run(plan, label: "Create Symbolic Link")
+        }
     }
-    func trashSelection() {
-        let urls = active.tab.selected.map(\.url); guard !urls.isEmpty, !busy else { return }
-        let alert = NSAlert(); alert.messageText = "Move \(urls.count) \(urls.count == 1 ? "item" : "items") to Trash?"; alert.informativeText = "You can recover these items from Trash."
-        alert.addButton(withTitle: "Move to Trash"); alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        run(OperationPlan(operations: urls.map { .trash(source: $0, identity: try? FileIdentity(url: $0), requireEmpty: false) }), label: "Trash")
+
+    // MARK: Removing
+
+    /// No question first: files stay in the Trash, and Undo puts them back.
+    func trash(_ items: [BrowserItem], in tab: BrowserTab) {
+        guard !items.isEmpty else { return }
+        let urls = items.map(\.url), gone = Set(urls), next = tab.neighbor(of: items)
+        Task {
+            let plan = await Task.detached(priority: .userInitiated) {
+                OperationPlan(operations: urls.map { .trash(source: $0, identity: try? FileIdentity(url: $0), requireEmpty: false) })
+            }.value
+            if await perform(plan, label: "Move to Trash"), let next, tab.selection.isSubset(of: gone) { tab.select(paths: [next.path]) }
+        }
     }
-    func deleteSelectionPermanently() {
-        let urls = active.tab.selected.map(\.url); guard !urls.isEmpty, !busy else { return }
+    func trashSelection() { trash(active.tab.selected, in: active.tab) }
+
+    func deletePermanently(_ items: [BrowserItem]) {
+        let urls = items.map(\.url); guard !urls.isEmpty else { return }
         let names = urls.prefix(5).map(\.lastPathComponent).joined(separator: "\n")
         let more = urls.count > 5 ? "\n…and \(urls.count - 5) more" : ""
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = "Delete \(urls.count) \(urls.count == 1 ? "item" : "items") immediately?"
-        alert.informativeText = "\(names)\(more)\n\nThis permanently deletes the selected items and cannot be undone."
-        alert.addButton(withTitle: "Delete Permanently")
+        alert.messageText = urls.count == 1 ? "Delete “\(urls[0].lastPathComponent)” immediately?" : "Delete \(urls.count) items immediately?"
+        alert.informativeText = (urls.count == 1 ? "" : "\(names)\(more)\n\n") + "This can’t be undone, and nothing goes to the Trash."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
-            let ops = try urls.map { FileOperation.deletePermanent(source: $0, identity: try FileIdentity(url: $0)) }
-            let plan = OperationPlan(operations: ops)
+            let plan = OperationPlan(operations: try urls.map { .deletePermanent(source: $0, identity: try FileIdentity(url: $0)) })
             try plan.validate()
-            run(plan, label: "Delete Permanently")
-        } catch {
-            message = error.localizedDescription
-        }
+            run(plan, label: "Delete Immediately")
+        } catch { message = error.localizedDescription }
     }
-    func performRename(item: BrowserItem, to newName: String) {
-        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != item.name else { return }
-        let plan = OperationPlan(operations: [.rename(source: item.url, newName: trimmed)])
-        do {
-            try plan.validate()
-            run(plan, label: "Rename")
-        } catch {
-            message = error.localizedDescription
-        }
+    func deleteSelectionPermanently() { deletePermanently(active.tab.selected) }
+
+    // MARK: Names and tags
+
+    /// False when the file kept its old name.
+    @discardableResult func rename(_ item: BrowserItem, to newName: String) async -> Bool {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != item.name else { return false }
+        let plan = OperationPlan(operations: [.rename(source: item.url, newName: name)])
+        do { try plan.validate() }
+        catch FileEngineError.destinationExists { message = "“\(name)” is already taken in this folder. Choose a different name."; return false }
+        catch FileEngineError.invalidName { message = "“\(name)” can’t be used as a name. Names can’t contain a slash."; return false }
+        catch { message = error.localizedDescription; return false }
+        return await perform(plan, label: "Rename")
     }
+    /// For places that can't edit a name where it is shown.
     func renameSingleItem(_ item: BrowserItem) {
         let alert = NSAlert()
         alert.messageText = "Rename “\(item.name)”"
-        alert.informativeText = "Enter a new name."
         let field = NSTextField(string: item.name)
         field.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
         alert.accessoryView = field
@@ -84,25 +241,52 @@ extension Workspace {
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
         DispatchQueue.main.async {
-            field.currentEditor()?.selectedRange = RenameSelection.range(for: item.name, isDirectory: item.directory)
+            field.currentEditor()?.selectedRange = RenameSelection.range(for: item.name, isDirectory: item.browsable)
         }
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        performRename(item: item, to: field.stringValue)
+        Task { await rename(item, to: field.stringValue) }
     }
-    func createFileFromTemplate(name: String, contents: String) {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else {
-            message = "Enter a single valid filename."; return
+    func toggleTag(_ color: FileTags.Color, on urls: [URL], adding: Bool) {
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { Result { try FileTags.preview(urls: urls, color: color, adding: adding) } }.value
+            switch result {
+            case .success(let plan): if !plan.operations.isEmpty { run(plan, label: adding ? "Add \(color.title) Tag" : "Remove \(color.title) Tag") }
+            case .failure(let error): message = error.localizedDescription
+            }
         }
-        let target = active.tab.url.appendingPathComponent(name)
-        guard !FileManager.default.fileExists(atPath: target.path) else {
-            message = "A file named “\(name)” already exists here."; return
-        }
-        do {
-            try Data(contents.utf8).write(to: target, options: .withoutOverwriting)
-            active.tab.reload()
-            operationLog.insert("Created \(name)", at: 0)
-        } catch {
-            message = error.localizedDescription
+    }
+}
+
+extension TransferJob {
+    private static let undoMark = "Undo: ", redoMark = "Redo: "
+    var isUndo: Bool { label.hasPrefix(Self.undoMark) }
+    var isRedo: Bool { label.hasPrefix(Self.redoMark) }
+    var canUndo: Bool { finished && !undoSubmitted && !undoOperations.isEmpty }
+    /// The action's own name, for "Undo Rename" and "Redo Rename".
+    var action: String { isUndo || isRedo ? String(label.dropFirst(6)) : label }
+
+    /// What happened, in the words of someone watching.
+    var outcome: String {
+        let failures = states.filter { $0 == .failed }.count
+        if failures > 0 { return "\(action) stopped: \(completedCount) of \(states.count) done" }
+        if cancelRequested { return "\(action) cancelled: \(completedCount) of \(states.count) done" }
+        if isUndo { return "Undid \(action)" }
+        if isRedo { return "Redid \(action)" }
+        func things(_ urls: [URL]) -> String { urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "\(urls.count) items" }
+        let sources = plan.operations.compactMap(\.source)
+        guard let first = plan.operations.first else { return action }
+        let folder = "“\(first.destination.deletingLastPathComponent().lastPathComponent)”"
+        switch first {
+        case .trash: return "Moved \(things(sources)) to Trash"
+        case .deletePermanent: return "Deleted \(things(sources))"
+        case .move: return "Moved \(things(sources)) to \(folder)"
+        case .copy: return action == "Duplicate" ? "Duplicated \(things(sources))" : "Copied \(things(sources)) to \(folder)"
+        case .rename(let source, let name): return plan.operations.count == 1 ? "Renamed “\(source.lastPathComponent)” to “\(name)”" : "Renamed \(plan.operations.count) items"
+        case .createDirectory(let url), .createFile(let url): return "Created “\(url.lastPathComponent)”" + (sources.isEmpty ? "" : " with \(things(sources))")
+        case .setTags: return "Changed tags on \(things(sources))"
+        case .setPermissions: return "Changed permissions on \(things(sources))"
+        case .editText, .editHex: return "Saved \(things(sources))"
+        default: return "\(action): \(completedCount) done"
         }
     }
 }
@@ -184,7 +368,7 @@ struct RenameSheet: View {
             HStack {
                 Spacer(); Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Rename") {
-                    do { let plan = try preview.get(); try plan.validate(); workspace.run(plan, label: "Renamed"); dismiss() }
+                    do { let plan = try preview.get(); try plan.validate(); workspace.run(plan, label: "Batch Rename"); dismiss() }
                     catch { self.error = error.localizedDescription }
                 }.buttonStyle(.borderedProminent).disabled((try? preview.get().operations.isEmpty) != false || workspace.busy)
             }

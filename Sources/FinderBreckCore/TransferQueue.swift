@@ -58,7 +58,15 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
     public var errors: [Int: String] = [:]
     public var paused = false
     public var cancelRequested = false
-    public var finished = false
+    public var finished = false { didSet { if finished { let ready = waiting; waiting = []; for one in ready { one.resume() } } } }
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// Returns when the job has run, failed or been cancelled. True when every item completed.
+    @discardableResult public func completion() async -> Bool {
+        if !finished { await withCheckedContinuation { waiting.append($0) } }
+        return states.allSatisfy { $0 == .completed }
+    }
+    /// Runs beside a long copy instead of waiting for it.
+    @ObservationIgnored var quick = false
     public var undoOperations: [FileOperation] = []
     public var undoSubmitted = false
     public var retrySubmitted = false
@@ -76,14 +84,16 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
     }
 }
 
-/// Serial FIFO queue. Copy pause/cancel is cooperative at native copy callbacks;
-/// moves and other non-copy operations finish their current top-level item.
+/// Transfers run one at a time, in order. Quick actions (rename, new folder, tags, Trash) have their own line, so they
+/// don't wait for a long copy unless they touch the same files.
+/// Copy pause/cancel is cooperative at native copy callbacks; moves and other non-copy operations finish their current top-level item.
 /// Retains successful, failed and unstarted items separately; does not promise rollback.
 @Observable @MainActor public final class TransferQueue {
     public private(set) var jobs: [TransferJob] = []
     public private(set) var working = false
     public var hasPending: Bool { jobs.contains { !$0.finished } }
-    private var draining = false
+    @ObservationIgnored private var draining: Set<Bool> = []
+    @ObservationIgnored private var running = 0 { didSet { if working != (running > 0) { working = running > 0 } } }
     public private(set) var persistenceError: String?
     @ObservationIgnored private let journalURL: URL?
     @ObservationIgnored private var invalidJournal = false
@@ -123,7 +133,7 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
             try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(QueueJournal(version: 1, jobs: jobs.map(QueueJobRecord.init)))
             try data.write(to: journalURL, options: .atomic)
-            persistenceError = nil
+            persistenceError = nil; lastSaved = .now
             return true
         } catch {
             persistenceError = "Queue journal could not be saved. Further operations stopped: \(error.localizedDescription)"
@@ -131,21 +141,39 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
         }
     }
 
-    @discardableResult public func enqueue(_ plan: OperationPlan, label: String, paused: Bool = false) -> TransferJob {
-        let job = TransferJob(plan: plan, label: label); job.paused = paused; jobs.append(job); persist(); drain(); return job
+    @ObservationIgnored private var lastSaved: ContinuousClock.Instant?
+    /// Saving costs time in proportion to the whole history, so a job with thousands of items records progress a few
+    /// times a second. Recovery already treats every item without a completion record as uncertain.
+    private func persistProgress() -> Bool {
+        if let lastSaved, lastSaved.duration(to: .now) < .milliseconds(250) { return true }
+        return persist()
     }
-    public func togglePause(_ job: TransferJob) { guard !job.finished else { return }; job.paused.toggle(); job.copyControl?.setPaused(job.paused); persist(); drain() }
+    /// Old receipts stop being useful long before they stop slowing down every save.
+    private func trimHistory() {
+        let finished = jobs.filter(\.finished)
+        guard finished.count > 100 else { return }
+        let old = Set(finished.prefix(finished.count - 100).map(\.id))
+        jobs.removeAll { old.contains($0.id) }
+    }
+
+    @discardableResult public func enqueue(_ plan: OperationPlan, label: String, paused: Bool = false) -> TransferJob {
+        let job = TransferJob(plan: plan, label: label); job.paused = paused
+        let ahead = jobs.filter { !$0.finished && !$0.quick }
+        job.quick = !paused && plan.isQuick && !ahead.contains { $0.plan.touches(plan) }
+        trimHistory(); jobs.append(job); persist(); drain(job.quick); return job
+    }
+    public func togglePause(_ job: TransferJob) { guard !job.finished else { return }; job.paused.toggle(); job.copyControl?.setPaused(job.paused); persist(); drain(job.quick) }
     public func cancel(_ job: TransferJob) {
         guard !job.finished else { return }
         job.cancelRequested = true; job.paused = false; job.copyControl?.cancel()
         for index in job.states.indices where job.states[index] == .pending { job.states[index] = .cancelled }
         if !job.states.contains(.running) { job.finished = true }
-        persist(); drain()
+        persist(); drain(job.quick)
     }
-    public func undoMoves(_ job: TransferJob) {
-        guard job.finished, !job.undoSubmitted, !job.undoOperations.isEmpty else { return }
+    @discardableResult public func undoMoves(_ job: TransferJob) -> TransferJob? {
+        guard job.finished, !job.undoSubmitted, !job.undoOperations.isEmpty else { return nil }
         job.undoSubmitted = true
-        enqueue(OperationPlan(operations: job.undoOperations.reversed()), label: job.label.hasPrefix("Undo: ") ? "Redo: " + String(job.label.dropFirst(6)) : "Undo: " + job.label)
+        return enqueue(OperationPlan(operations: job.undoOperations.reversed()), label: job.label.hasPrefix("Undo: ") ? "Redo: " + job.label.dropFirst(6) : "Undo: " + (job.label.hasPrefix("Redo: ") ? String(job.label.dropFirst(6)) : job.label))
     }
     @discardableResult public func retryRemaining(_ job: TransferJob) -> TransferJob? {
         guard job.canRetry else { return nil }
@@ -157,12 +185,11 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
         return enqueue(OperationPlan(operations: operations), label: "Retry: " + job.label)
     }
     public func clearFinished() { jobs.removeAll { $0.finished }; persist() }
-    private func drain() {
-        guard !draining else { return }
-        draining = true
+    private func drain(_ quick: Bool) {
+        guard draining.insert(quick).inserted else { return }
         Task {
-            defer { draining = false; working = false; persist() }
-            while let job = jobs.first(where: { !$0.finished }) {
+            defer { draining.remove(quick); persist() }
+            while let job = jobs.first(where: { !$0.finished && $0.quick == quick }) {
                 if !job.states.contains(.pending) && !job.states.contains(.running) { job.finished = true; continue }
                 guard !job.paused else { return }
                 if !job.estimated {
@@ -191,12 +218,14 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
                 if job.cancelRequested { job.finished = true; continue }
                 guard !job.paused else { return }
                 guard let index = job.states.firstIndex(of: .pending) else { job.finished = true; continue }
-                job.states[index] = .running; working = true
-                guard persist() else {
+                job.states[index] = .running
+                // The job is always on record before its first change.
+                guard index == 0 ? persist() : persistProgress() else {
                     job.states[index] = .failed; job.errors[index] = persistenceError ?? "Queue persistence failed"
-                    job.finished = true; working = false
+                    job.finished = true
                     continue
                 }
+                running += 1
                 let operation = job.plan.operations[index]
                 let baseBytes = job.bytesCopied
                 let control = CopyControl(minimumReportInterval: 0.05) { [weak job] bytes, path in
@@ -212,7 +241,7 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
                         return (nil, receipts.first)
                     } catch { return (error.localizedDescription, nil) }
                 }.value
-                working = false; job.copyControl = nil
+                running -= 1; job.copyControl = nil
                 job.bytesCopied = max(job.bytesCopied, baseBytes + control.bytesCopied)
                 if let failure = result.0 {
                     job.states[index] = control.isCancelled ? .cancelled : .failed; job.errors[index] = failure
@@ -222,7 +251,7 @@ public enum QueueItemState: String, Sendable, Codable { case pending, running, c
                     job.states[index] = .completed
                     if let undo = result.1 { job.undoOperations.append(undo) }
                 }
-                persist()
+                if job.finished || !job.states.contains(.pending) { persist() } else { _ = persistProgress() }
             }
         }
     }
@@ -249,5 +278,28 @@ struct QueueJobRecord: Codable {
         finished = job.finished; cancelRequested = job.cancelRequested
         undoOperations = job.undoOperations; undoSubmitted = job.undoSubmitted; retrySubmitted = job.retrySubmitted
         bytesCopied = job.bytesCopied; estimatedCopyBytes = job.estimatedCopyBytes
+    }
+}
+
+extension OperationPlan {
+    /// Nothing here copies data, however large the files are.
+    var isQuick: Bool {
+        operations.allSatisfy { operation in
+            switch operation {
+            case .rename, .createDirectory, .createFile, .setTags, .setPermissions, .trash, .symbolicLink, .alias: return true
+            case .move(let source, let destination), .undoMove(let source, let destination, _): return Self.sameVolume(source, destination)
+            default: return false
+            }
+        }
+    }
+    private static func sameVolume(_ source: URL, _ destination: URL) -> Bool {
+        var from = stat(), to = stat()
+        return lstat(source.path, &from) == 0 && stat(destination.deletingLastPathComponent().path, &to) == 0 && from.st_dev == to.st_dev
+    }
+    private var paths: [String] { operations.flatMap { [$0.source?.path, $0.destination.path].compactMap { $0 } } }
+    /// True when either plan works on, inside or around a path the other uses.
+    func touches(_ other: OperationPlan) -> Bool {
+        let theirs = other.paths
+        return paths.contains { mine in theirs.contains { $0 == mine || $0.hasPrefix(mine + "/") || mine.hasPrefix($0 + "/") } }
     }
 }

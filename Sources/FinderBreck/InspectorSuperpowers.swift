@@ -220,7 +220,7 @@ struct InspectorView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label("Inspector", systemImage: "info.circle").font(.headline)
+                    Label("Inspector", systemImage: "info.circle").font(.ui(13, weight: .semibold))
                     Spacer()
                     if item != nil {
                         Button { refresh += 1 } label: { Image(systemName: "arrow.clockwise") }
@@ -232,11 +232,11 @@ struct InspectorView: View {
                     previewArea(for: item)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.name).font(.system(size: 14, weight: .semibold)).textSelection(.enabled)
+                        Text(item.name).font(.ui(14, weight: .semibold)).textSelection(.enabled)
                         HStack(spacing: 6) {
                             TagDotsView(colors: item.tagColors, dotSize: 8)
                             if !tagLabels.isEmpty {
-                                Text(tagLabels.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                                Text(tagLabels.joined(separator: ", ")).font(.ui(11)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if let onEditTags {
@@ -299,7 +299,7 @@ struct InspectorView: View {
                         }
                         DisclosureGroup("Access Control List") {
                             Text(metadata.accessControlList ?? "No ACL available")
-                                .font(.system(.caption2, design: .monospaced))
+                                .font(.ui(10, design: .monospaced))
                                 .textSelection(.enabled)
                         }
                         ForEach(metadata.detailWarnings, id: \.self) { Text($0).foregroundStyle(.orange) }
@@ -309,8 +309,8 @@ struct InspectorView: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("LOCATION").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(item.url.path).font(.caption).textSelection(.enabled).foregroundStyle(.secondary)
+                        Text("LOCATION").font(.ui(10, weight: .semibold)).foregroundStyle(.secondary)
+                        Text(item.url.path).font(.ui(11)).textSelection(.enabled).foregroundStyle(.secondary)
                         HStack {
                             Button("Reveal in Finder") { DefaultFileBrowserManager.revealInAppleFinder([item.url]) }.controlSize(.small)
                             ShareLink(item: item.url) { Label("Share", systemImage: "square.and.arrow.up") }.controlSize(.small)
@@ -321,7 +321,7 @@ struct InspectorView: View {
                 }
                 Spacer()
             }
-            .font(.caption)
+            .font(.ui(11))
             .padding(14)
         }
         .frame(maxHeight: .infinity)
@@ -389,7 +389,7 @@ struct InspectorView: View {
                     .font(.custom(media.fontPostScript ?? media.fontFamily ?? "", size: 15))
                     .foregroundStyle(.secondary)
                 if let family = media.fontFamily {
-                    Text(family).font(.caption2).foregroundStyle(.tertiary)
+                    Text(family).font(.ui(10)).foregroundStyle(.tertiary)
                 }
             }
             .padding(12)
@@ -399,7 +399,7 @@ struct InspectorView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ScrollView([.horizontal, .vertical]) {
                     Text(code)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(.ui(10.5, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
@@ -408,7 +408,7 @@ struct InspectorView: View {
                 .background(Color.black.opacity(0.28), in: .rect(cornerRadius: 8))
                 HStack {
                     if let lines = media.codeLineCount {
-                        Text("\(lines) lines").font(.caption2).foregroundStyle(.secondary)
+                        Text("\(lines) lines").font(.ui(10)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if let onEditText {
@@ -454,25 +454,25 @@ struct InspectorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let w = media.pixelWidth, let h = media.pixelHeight {
                     HStack(spacing: 8) {
-                        Label("\(w) × \(h) px", systemImage: "aspectratio").font(.caption.weight(.semibold))
+                        Label("\(w) × \(h) px", systemImage: "aspectratio").font(.ui(11, weight: .semibold))
                         if let ratio = media.aspectRatioLabel {
-                            Text(ratio).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1.5)
+                            Text(ratio).font(.ui(10)).padding(.horizontal, 5).padding(.vertical, 1.5)
                                 .background(.quaternary, in: .rect(cornerRadius: 4))
                         }
-                        if let dpi = media.dpi { Text("\(dpi) DPI").font(.caption2).foregroundStyle(.secondary) }
+                        if let dpi = media.dpi { Text("\(dpi) DPI").font(.ui(10)).foregroundStyle(.secondary) }
                     }
                 }
                 if let cs = media.colorSpace {
-                    Text(cs + (media.hasAlpha ? " · Alpha" : "")).font(.caption2).foregroundStyle(.secondary)
+                    Text(cs + (media.hasAlpha ? " · Alpha" : "")).font(.ui(10)).foregroundStyle(.secondary)
                 }
 
                 if !media.paletteHex.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("PALETTE (click to copy)").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.secondary)
+                            Text("PALETTE (click to copy)").font(.ui(9.5, weight: .semibold)).foregroundStyle(.secondary)
                             Spacer()
                             if let copiedHex {
-                                Text("Copied \(copiedHex)").font(.caption2.monospaced()).foregroundStyle(.green)
+                                Text("Copied \(copiedHex)").font(.ui(10, design: .monospaced)).foregroundStyle(.green)
                             }
                         }
                         HStack(spacing: 6) {
@@ -496,7 +496,7 @@ struct InspectorView: View {
                                             .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
                                             .frame(height: 24)
                                         Text(hex.dropFirst())
-                                            .font(.system(size: 8.5, design: .monospaced))
+                                            .font(.ui(8.5, design: .monospaced))
                                             .foregroundStyle(.secondary)
                                     }
                                 }.buttonStyle(.plain).help("Copy \(hex)")

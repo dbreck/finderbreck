@@ -31,13 +31,13 @@ public final class GitReadControl: @unchecked Sendable {
     private var cancelled = false
     public init() {}
     public func cancel() { lock.lock(); defer { lock.unlock() }; cancelled = true; if let process, process.isRunning { process.terminate() } }
-    fileprivate func start(_ process: Process) throws {
+    func start(_ process: Process) throws {
         lock.lock(); defer { lock.unlock() }
         if cancelled { throw CancellationError() }
         self.process = process
         do { try process.run() } catch { self.process = nil; throw error }
     }
-    fileprivate func finish() { lock.lock(); process = nil; lock.unlock() }
+    func finish() { lock.lock(); process = nil; lock.unlock() }
     fileprivate func check() throws { lock.lock(); defer { lock.unlock() }; if cancelled { throw CancellationError() } }
 }
 public enum GitStatus {
@@ -100,7 +100,15 @@ public enum GitStatus {
         }
         return GitStatusSnapshot(root: root, branch: branch, entries: entries)
     }
-    private static func run(directory: URL, arguments: [String], control: GitReadControl) throws -> Data {
+    /// The names in `directory` that its ignore rules cover.
+    static func ignored(_ names: [String], in directory: URL) throws -> [String] {
+        guard !names.isEmpty else { return [] }
+        let input = Data(names.map { "./" + $0 }.joined(separator: "\0").utf8)
+        // Exit status 1 means that nothing is ignored.
+        let output = try run(directory: directory, arguments: ["check-ignore", "-z", "--stdin"], control: GitReadControl(), input: input, accepting: [0, 1])
+        return output.split(separator: 0).map { String(decoding: $0.dropFirst(2), as: UTF8.self) }
+    }
+    private static func run(directory: URL, arguments: [String], control: GitReadControl, input: Data? = nil, accepting: Set<Int32> = [0]) throws -> Data {
         let process = Process(), pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-C", directory.path] + arguments
@@ -108,7 +116,15 @@ public enum GitStatus {
         environment["GIT_TERMINAL_PROMPT"] = "0"; environment["GIT_OPTIONAL_LOCKS"] = "0"
         process.environment = environment
         process.standardOutput = pipe; process.standardError = pipe; process.standardInput = FileHandle.nullDevice
+        let feed = input.map { _ in Pipe() }
+        if let feed {
+            process.standardInput = feed
+            // Git may exit before reading everything. That must be an error here, not a signal that ends the app.
+            _ = fcntl(feed.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        }
         try control.start(process)
+        // Written from another thread: a large list would otherwise fill one pipe while Git waits on the other.
+        if let feed, let input { DispatchQueue.global(qos: .utility).async { try? feed.fileHandleForWriting.write(contentsOf: input); try? feed.fileHandleForWriting.close() } }
         defer {
             if process.isRunning { process.terminate() }
             process.waitUntilExit(); control.finish(); try? pipe.fileHandleForReading.close()
@@ -120,7 +136,7 @@ public enum GitStatus {
             output.append(chunk)
         }
         process.waitUntilExit(); try control.check()
-        guard process.terminationReason == .exit, process.terminationStatus == 0 else {
+        guard process.terminationReason == .exit, accepting.contains(process.terminationStatus) else {
             throw failure(String(decoding: output.prefix(8192), as: UTF8.self))
         }
         return output

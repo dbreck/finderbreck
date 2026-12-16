@@ -60,37 +60,6 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
     }
 }
 
-enum ListColumnID: String, CaseIterable, Codable, Identifiable {
-    case size = "Size"
-    case modified = "Modified"
-    case created = "Created"
-    case kind = "Kind"
-    case ext = "Extension"
-    case tags = "Tags"
-    case permissions = "Permissions"
-
-    var id: String { rawValue }
-    var defaultWidth: CGFloat {
-        switch self {
-        case .size: return 84
-        case .modified: return 132
-        case .created: return 132
-        case .kind: return 140
-        case .ext: return 74
-        case .tags: return 110
-        case .permissions: return 92
-        }
-    }
-    static let defaults: [ListColumnID] = [.size, .modified, .kind]
-}
-
-enum ListDensity: String, CaseIterable, Codable, Identifiable {
-    case compact = "Compact"
-    case comfortable = "Comfortable"
-    var id: String { rawValue }
-    var rowHeight: CGFloat { self == .compact ? 23 : 28 }
-}
-
 @Observable @MainActor final class AppTheme {
     static let shared = AppTheme()
     @ObservationIgnored private let preferences: UserDefaults
@@ -105,30 +74,8 @@ enum ListDensity: String, CaseIterable, Codable, Identifiable {
     var tintOrdinaryFolders: Bool {
         didSet { preferences.set(tintOrdinaryFolders, forKey: "theme.tintFolders"); tintedFolderCache.removeAll() }
     }
-    var density: ListDensity {
-        didSet { preferences.set(density.rawValue, forKey: "theme.density") }
-    }
     var terminalFollowsFolder: Bool {
         didSet { preferences.set(terminalFollowsFolder, forKey: "terminal.followsFolder") }
-    }
-    var visibleListColumns: [ListColumnID] {
-        didSet {
-            if let data = try? JSONEncoder().encode(visibleListColumns) {
-                preferences.set(data, forKey: "list.visibleColumns")
-            }
-        }
-    }
-
-    func isListColumnVisible(_ column: ListColumnID) -> Bool {
-        visibleListColumns.contains(column)
-    }
-
-    func toggleListColumn(_ column: ListColumnID) {
-        if let idx = visibleListColumns.firstIndex(of: column) {
-            visibleListColumns.remove(at: idx)
-        } else {
-            visibleListColumns.append(column)
-        }
     }
 
     init(preferences: UserDefaults = .standard) {
@@ -136,55 +83,59 @@ enum ListDensity: String, CaseIterable, Codable, Identifiable {
         accent = AccentPreset(rawValue: preferences.string(forKey: "theme.accent") ?? "") ?? .magenta
         appearance = AppAppearance(rawValue: preferences.string(forKey: "theme.appearance") ?? "") ?? .dark
         tintOrdinaryFolders = preferences.object(forKey: "theme.tintFolders") as? Bool ?? true
-        density = ListDensity(rawValue: preferences.string(forKey: "theme.density") ?? "") ?? .compact
         terminalFollowsFolder = preferences.object(forKey: "terminal.followsFolder") as? Bool ?? true
-        if let data = preferences.data(forKey: "list.visibleColumns"),
-           let saved = try? JSONDecoder().decode([ListColumnID].self, from: data) {
-            visibleListColumns = saved
-        } else {
-            visibleListColumns = ListColumnID.defaults
-        }
     }
 
     var accentColor: Color { accent.swiftUIColor }
 
-    /// Returns the real custom icon if a folder has one (client logos, macOS folder customization, packages, apps),
-    /// or a crisp tinted folder icon for ordinary folders when tinting is enabled.
-    func icon(for url: URL, isDirectory: Bool) -> NSImage {
-        let path = url.path
-        if isDirectory, tintOrdinaryFolders, accent != .system, !hasCustomIcon(url) {
-            let key = accent.rawValue
-            if let cached = tintedFolderCache[key] { return cached }
-            let rendered = makeTintedFolderIcon(color: accent.nsColor)
-            tintedFolderCache[key] = rendered
-            return rendered
-        }
-        return NSWorkspace.shared.icon(forFile: path)
+    @ObservationIgnored private var selectionColors: [AccentPreset: NSColor] = [:]
+    /// The accent, darkened just enough that white text on it meets 4.5:1.
+    var selectionColor: NSColor {
+        guard accent != .system else { return .selectedContentBackgroundColor }
+        if let known = selectionColors[accent] { return known }
+        var color = accent.nsColor
+        while Self.contrastWithWhite(color) < 4.5, let darker = color.blended(withFraction: 0.06, of: .black) { color = darker }
+        selectionColors[accent] = color
+        return color
+    }
+    nonisolated static func contrastWithWhite(_ color: NSColor) -> Double {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return 21 }
+        func linear(_ value: CGFloat) -> Double { value <= 0.04045 ? Double(value) / 12.92 : pow((Double(value) + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
+        return 1.05 / (luminance + 0.05)
     }
 
-    func hasCustomIcon(_ url: URL) -> Bool {
-        let path = url.path
-        let fm = FileManager.default
-        if fm.fileExists(atPath: path + "/Icon\r") { return true }
-        // Check macOS 26 folder customization xattr or FinderInfo custom-icon bit
-        if getxattr(path, "com.apple.icon.folder#S", nil, 0, 0, XATTR_NOFOLLOW) > 0 { return true }
-        var finderInfo = [UInt8](repeating: 0, count: 32)
-        if getxattr(path, "com.apple.FinderInfo", &finderInfo, 32, 0, XATTR_NOFOLLOW) >= 10 {
-            // kHasCustomIcon = 0x0400 in bytes 8..9 (big-endian)
-            if (finderInfo[8] & 0x04) != 0 { return true }
-        }
-        // Preserve special macOS folders, apps, bundles, and mounted volumes
-        if let values = try? url.resourceValues(forKeys: [.isPackageKey, .isVolumeKey]),
-           values.isPackage == true || values.isVolume == true {
-            return true
-        }
-        let home = fm.homeDirectoryForCurrentUser.path
-        let special = Set(["/", "/Applications", "/System", "/Library", "/Users",
-                           home, home + "/Desktop", home + "/Documents", home + "/Downloads",
-                           home + "/Pictures", home + "/Movies", home + "/Music", home + "/Public"])
-        if special.contains(url.standardizedFileURL.path) { return true }
-        return false
+    /// What ordinary folders look like with the current accent.
+    var folderIcon: NSImage {
+        guard tintOrdinaryFolders, accent != .system else { return NSWorkspace.shared.icon(for: .folder) }
+        if let cached = tintedFolderCache[accent.rawValue] { return cached }
+        let rendered = makeTintedFolderIcon(color: accent.nsColor)
+        tintedFolderCache[accent.rawValue] = rendered
+        return rendered
     }
+
+    /// Nil for a folder without an icon of its own.
+    @ObservationIgnored private var customIcons: [String: NSImage?] = [:]
+    /// Custom icons (client logos, macOS folder customization, apps) win over the tinted folder.
+    func icon(for url: URL, isDirectory: Bool) -> NSImage {
+        guard isDirectory else { return NSWorkspace.shared.icon(forFile: url.path) }
+        if let known = customIcons[url.path] { return known ?? folderIcon }
+        let custom = FileFacts.hasCustomIcon(url) ? NSWorkspace.shared.icon(forFile: url.path) : nil
+        customIcons.updateValue(custom, forKey: url.path)
+        return custom ?? folderIcon
+    }
+    @ObservationIgnored private var images: [String: NSImage?] = [:]
+    /// An icon macOS draws itself, such as a disk's.
+    func image(for url: URL) -> NSImage { keep(url.path) { NSWorkspace.shared.icon(forFile: url.path) } ?? folderIcon }
+    /// A picture the user chose as an icon.
+    func picture(at path: String) -> NSImage? { keep("picture:" + path) { NSImage(contentsOfFile: path) } }
+    private func keep(_ key: String, _ make: () -> NSImage?) -> NSImage? {
+        if let known = images[key] { return known }
+        let image = make(); images.updateValue(image, forKey: key)
+        return image
+    }
+    /// Icons can change while another app is in front, so look again after switching back.
+    func forgetCustomIcons() { customIcons = [:]; images = [:] }
 
     private func makeTintedFolderIcon(color: NSColor) -> NSImage {
         let size = NSSize(width: 64, height: 64)
@@ -296,109 +247,89 @@ struct TagDotsView: View {
 }
 
 struct SettingsView: View {
-    @Bindable var theme = AppTheme.shared
-    @Bindable var updater = UpdateChecker.shared
-    @Bindable var defaultBrowser = DefaultFileBrowserManager.shared
+    @Bindable private var theme = AppTheme.shared
+    @Bindable private var updater = UpdateChecker.shared
+    private let defaultBrowser = DefaultFileBrowserManager.shared
+    @AppStorage(DevAppLauncher.editorKey) private var editor = ""
+    @AppStorage(DevAppLauncher.terminalKey) private var terminal = ""
+
     var body: some View {
         TabView {
             Form {
-                Picker("Appearance", selection: $theme.appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Accent & Folder Tint")
-                    HStack(spacing: 10) {
-                        ForEach(AccentPreset.allCases) { preset in
-                            Button {
-                                theme.accent = preset
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(preset.swiftUIColor)
-                                        .frame(width: 22, height: 22)
-                                    if theme.accent == preset {
-                                        Circle()
-                                            .strokeBorder(.white, lineWidth: 2)
-                                            .frame(width: 22, height: 22)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .help(preset.rawValue)
-                        }
-                    }
+                Section {
+                    Toggle("Make FinderBreck the default file browser", isOn: Binding(get: { defaultBrowser.isDefaultFileBrowser }, set: { defaultBrowser.makeDefault($0) }))
+                    note("“Show in Finder” in other apps, “open .” in a terminal and folder links open here instead of in Apple Finder. The Desktop and the Open and Save panels always belong to Apple Finder.")
+                    if let message = defaultBrowser.statusMessage { note(message) }
                 }
+                Section {
+                    Toggle("Check for updates when FinderBreck opens", isOn: $updater.automaticallyCheckOnLaunch)
+                    LabeledContent("Installed version", value: "v\(updater.currentVersionString)")
+                    if let checked = updater.lastChecked { LabeledContent("Last checked", value: checked.formatted(date: .abbreviated, time: .shortened)) }
+                    Button("Check for Updates…") { updater.checkManually() }
+                    note("Updates come from GitHub Releases and are checked against FinderBreck’s Apple Developer ID before they are installed.")
+                }
+            }
+            .formStyle(.grouped)
+            .onAppear { defaultBrowser.refreshStatus() }
+            .tabItem { Label("General", systemImage: "gearshape") }
 
-                Toggle("Tint ordinary folder icons (preserves custom client/brand logos)", isOn: $theme.tintOrdinaryFolders)
-
-                Picker("Row Density", selection: $theme.density) {
-                    ForEach(ListDensity.allCases) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
+            Form {
+                Picker("Appearance", selection: $theme.appearance) { ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                LabeledContent("Accent") { accents }
+                Toggle("Tint folders with the accent color", isOn: $theme.tintOrdinaryFolders)
+                note("Folders with their own icon, such as client logos, keep it.")
             }
             .formStyle(.grouped)
             .tabItem { Label("Appearance", systemImage: "paintbrush") }
 
             Form {
-                Toggle("Embedded Terminal follows active folder when idle", isOn: $theme.terminalFollowsFolder)
-                Text("When enabled, switching folders sends cd only when the shell is sitting idle at a prompt, never into vim, Claude, or a running command.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Section("Everything") { InterfaceOptions() }
+                Section("List View") { ItemOptions(mode: .list) }
+                Section("List Columns") { ColumnOptions() }
+                Section("Column View") { ItemOptions(mode: .columns) }
+                Section("Icon View") { ItemOptions(mode: .icons) }
+                Section("Files") { FileOptions() }
             }
             .formStyle(.grouped)
-            .tabItem { Label("Terminal", systemImage: "terminal") }
+            .tabItem { Label("View", systemImage: "textformat.size") }
 
             Form {
-                Toggle("Automatically check for updates on launch", isOn: $updater.automaticallyCheckOnLaunch)
-                LabeledContent("Installed Version", value: "v\(updater.currentVersionString)")
-                if let checked = updater.lastChecked {
-                    LabeledContent("Last Checked", value: checked.formatted(date: .abbreviated, time: .shortened))
+                Section {
+                    appPicker("Code editor", DevAppLauncher.installedEditors(), $editor)
+                    appPicker("Terminal app", DevAppLauncher.installedTerminals(), $terminal)
+                    note("Used by Open in Editor and Open in Terminal in the menus.")
                 }
-                Button("Check for Updates Now…") {
-                    updater.checkManually()
+                Section {
+                    Toggle("The built-in terminal follows the folder you’re in", isOn: $theme.terminalFollowsFolder)
+                    note("It only changes folder while the shell is waiting at its prompt, never while something is running.")
                 }
-                Text("Updates are downloaded from GitHub Releases and verified against FinderBreck's Apple Developer ID signature before installing.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
             .formStyle(.grouped)
-            .tabItem { Label("Updates", systemImage: "arrow.down.circle") }
-
-            Form {
-                LabeledContent("Current Default File Viewer") {
-                    Text(defaultBrowser.isDefaultFileBrowser ? "FinderBreck" : defaultBrowser.currentFileViewerBundleID)
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(defaultBrowser.isDefaultFileBrowser ? .green : .secondary)
-                }
-
-                HStack(spacing: 10) {
-                    Button("Set FinderBreck as Default") {
-                        defaultBrowser.setFinderBreckAsDefault()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(defaultBrowser.isDefaultFileBrowser)
-
-                    Button("Restore Apple Finder") {
-                        defaultBrowser.restoreAppleFinderAsDefault()
-                    }
-                    .disabled(!defaultBrowser.isDefaultFileBrowser)
-                }
-
-                if let msg = defaultBrowser.statusMessage {
-                    Text(msg)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Text("Routes “Show in Finder”, “Reveal in Finder”, Terminal “open .”, and folder launches from other apps into FinderBreck. macOS always reserves Desktop icons and standard Open/Save dialogs for Apple Finder.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .formStyle(.grouped)
-            .onAppear { defaultBrowser.refreshStatus() }
-            .tabItem { Label("System", systemImage: "macwindow") }
+            .tabItem { Label("Developer", systemImage: "hammer") }
         }
-        .frame(width: 500, height: 340)
-        .padding(8)
+        .frame(width: 540, height: 460)
+    }
+
+    private func note(_ text: String) -> some View { Text(text).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+    private func appPicker(_ title: String, _ apps: [DevAppLauncher.AppTarget], _ choice: Binding<String>) -> some View {
+        Picker(title, selection: Binding(get: { apps.contains { $0.id == choice.wrappedValue } ? choice.wrappedValue : apps.first?.id ?? "" }, set: { choice.wrappedValue = $0 })) {
+            if apps.isEmpty { Text("None installed").tag("") }
+            ForEach(apps) { Text($0.name).tag($0.id) }
+        }
+        .disabled(apps.isEmpty)
+    }
+    private var accents: some View {
+        HStack(spacing: 8) {
+            ForEach(AccentPreset.allCases) { preset in
+                Button { theme.accent = preset } label: {
+                    Circle().fill(preset.swiftUIColor).frame(width: 20, height: 20)
+                        .overlay { if theme.accent == preset { Circle().strokeBorder(.white, lineWidth: 2).padding(2.5) } }
+                }
+                .buttonStyle(.press)
+                .help(preset.rawValue)
+                .accessibilityLabel(preset.rawValue)
+                .accessibilityAddTraits(theme.accent == preset ? .isSelected : [])
+            }
+        }
     }
 }

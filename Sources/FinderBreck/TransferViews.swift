@@ -71,7 +71,7 @@ struct TransferReviewSheet: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Add to Queue") {
                     if let preview { workspace.run(preview.plan, label: request.merge ? "Folder Merge" : request.move ? "Move" : "Copy", paused: startPaused); dismiss() }
-                }.buttonStyle(.borderedProminent).disabled(loading || preview == nil || preview?.plan.operations.isEmpty == true || workspace.operationBusy)
+                }.buttonStyle(.borderedProminent).disabled(loading || preview == nil || preview?.plan.operations.isEmpty == true || workspace.busy)
             }
         }.padding(24).frame(width: 680)
         .task {
@@ -102,14 +102,15 @@ struct TransferReviewSheet: View {
 }
 
 struct TransferQueueSheet: View {
-    let queue: TransferQueue
+    let workspace: Workspace
     @Environment(\.dismiss) private var dismiss
+    private var queue: TransferQueue { workspace.transfers }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Transfer Queue").font(.title2.bold())
-            Text("FIFO · copy pause/cancel takes effect at the next native copy callback. Moves and other actions finish the current item. Cancelled/failed copies may leave a partial destination; inspect before retrying.").font(.caption).foregroundStyle(.secondary)
+            Text("Copies pause or stop partway through a file. Moves and everything else finish the item they’re on. A copy that was cancelled or failed may leave part of a file behind, so check it before you retry.").font(.caption).foregroundStyle(.secondary)
             if let error = queue.persistenceError { Text(error).font(.caption).foregroundStyle(.red) }
-            Text("History is saved locally. Recovered jobs never restart automatically; inspect interrupted items before Retry Remaining. Clearing history discards undo receipts.").font(.caption).foregroundStyle(.secondary)
+            Text("The latest 100 finished jobs stay here after a restart. Nothing restarts by itself. Clearing them also clears their Undo.").font(.caption).foregroundStyle(.secondary)
             ScrollViewReader { proxy in
             ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
@@ -125,17 +126,15 @@ struct TransferQueueSheet: View {
                         } else {
                             Text(job.states.contains(.failed) ? "Failed" : job.cancelRequested ? "Cancelled" : "Finished").foregroundStyle(.secondary)
                             if job.canRetry { Button("Retry Remaining") { queue.retryRemaining(job) } }
-                            if !job.undoOperations.isEmpty && !job.undoSubmitted {
-                                Button(job.label.hasPrefix("Undo: ") ? "Redo" : "Undo") { queue.undoMoves(job) }
-                            }
+                            if job.canUndo { Button(job.isUndo ? "Redo" : "Undo") { workspace.undo(job) } }
                         }
                     }
-                    if job.recovered { Text("Recovered history · verify paths before undo or retry").font(.caption).foregroundStyle(.secondary) }
+                    if job.recovered { Text("From an earlier session. Check the paths before you undo or retry.").font(.caption).foregroundStyle(.secondary) }
                     if job.estimating { ProgressView("Estimating copy data…").controlSize(.small) }
                     if let total = job.estimatedCopyBytes {
                         Text("Copied data: " + ByteCountFormatter.string(fromByteCount: job.bytesCopied, countStyle: .file) + " of about " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)).font(.caption)
                         if total > 0 { ProgressView(value: Double(min(job.bytesCopied, total)), total: Double(total)) }
-                        Text("Data-fork estimate; excludes metadata and can change if sources change. Item completion below remains authoritative.").font(.caption2).foregroundStyle(.secondary)
+                        Text("An estimate. The list below shows what has really finished.").font(.caption2).foregroundStyle(.secondary)
                     } else if job.bytesCopied > 0 {
                         Text("Copied data: " + ByteCountFormatter.string(fromByteCount: job.bytesCopied, countStyle: .file) + " · total unavailable").font(.caption)
                     }
@@ -146,7 +145,7 @@ struct TransferQueueSheet: View {
                             if let error = job.errors[index] { Text(error).foregroundStyle(.red) }
                         }.font(.caption).textSelection(.enabled)
                     }
-                    if job.paused { Text("Paused · current copy at next callback; other actions finish current item").font(.caption) }
+                    if job.paused { Text("Paused").font(.caption) }
                 }.padding(.vertical, 6).id(job.id)
                     .accessibilityElement(children: .contain)
                 Divider()

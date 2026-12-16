@@ -327,9 +327,9 @@ struct SkeuoNavRocker: View {
         HStack(spacing: 0) {
             Button(action: onBack) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.ui(10, weight: .bold))
                     .foregroundStyle(canGoBack ? .primary : .tertiary)
-                    .frame(width: 24, height: 22)
+                    .frame(width: zoomed(24), height: zoomed(22))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -338,13 +338,13 @@ struct SkeuoNavRocker: View {
 
             Rectangle()
                 .fill(SkeuoTokens.bottomSeam(scheme))
-                .frame(width: 1, height: 14)
+                .frame(width: 1, height: zoomed(14))
 
             Button(action: onForward) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.ui(10, weight: .bold))
                     .foregroundStyle(canGoForward ? .primary : .tertiary)
-                    .frame(width: 24, height: 22)
+                    .frame(width: zoomed(24), height: zoomed(22))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -378,10 +378,10 @@ struct SkeuoViewSwitcher: View {
                     onSelect?()
                 } label: {
                     Image(systemName: symbol)
-                        .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                        .font(.ui(11, weight: isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? .white : .secondary)
                         .shadow(color: isSelected ? .black.opacity(0.4) : .clear, radius: 0.5, y: -0.5)
-                        .frame(width: 28, height: 20)
+                        .frame(width: zoomed(28), height: zoomed(20))
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: 4.5, style: .continuous)

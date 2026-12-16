@@ -158,6 +158,35 @@ public enum FileSearch {
         return try runDeepScan(query, isCancelled: isCancelled)
     }
 
+    /// Folders whose name contains `text`, from the Spotlight index. Best first. Skips places nobody jumps to.
+    public static func folders(named text: String, under root: URL = FileManager.default.homeDirectoryForCurrentUser, limit: Int = 30, control: GitReadControl = GitReadControl()) -> [URL] {
+        let words = text.split(whereSeparator: \.isWhitespace).map { "kMDItemFSName == '*\(escapeSpotlight(String($0)).replacingOccurrences(of: "*", with: "\\*"))*'cd" }
+        guard !words.isEmpty else { return [] }
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
+        process.arguments = ["-0", "-onlyin", root.path, (["kMDItemContentType == 'public.folder'"] + words).joined(separator: " && ")]
+        process.standardOutput = pipe; process.standardError = FileHandle.nullDevice
+        guard (try? control.start(process)) != nil else { return [] }
+        defer { control.finish() }
+        var data = Data()
+        while let chunk = try? pipe.fileHandleForReading.read(upToCount: 65536), !chunk.isEmpty {
+            data.append(chunk)
+            if data.count > 2 * 1024 * 1024 { process.terminate(); break }
+        }
+        process.waitUntilExit()
+        let home = root.path + "/"
+        let skipped = ["/node_modules/", "/vendor/", "/.", home + "Library/"]
+        let paths = data.split(separator: 0).compactMap { String(data: $0, encoding: .utf8) }.filter { path in !skipped.contains { path.contains($0) } }
+        func rank(_ path: String) -> Int {
+            let name = (path as NSString).lastPathComponent, depth = path.utf8.lazy.filter { $0 == 47 }.count
+            let fit = name.compare(text, options: .caseInsensitive) == .orderedSame ? 0 : name.range(of: text, options: [.anchored, .caseInsensitive]) != nil ? 20 : 40
+            return fit + depth
+        }
+        let ranked: [(path: String, rank: Int)] = paths.map { (path: $0, rank: rank($0)) }
+        let best = ranked.sorted { first, second in first.rank == second.rank ? first.path < second.path : first.rank < second.rank }
+        return best.prefix(limit).map { URL(fileURLWithPath: $0.path, isDirectory: true) }
+    }
+
     private static func runSpotlight(_ query: FileSearchQuery, isCancelled: () -> Bool) throws -> FileSearchResult {
         var predicates: [String] = []
         let effectiveCriteria = normalizedCriteria(from: query)

@@ -4,7 +4,7 @@ import FinderBreckCore
 
 @MainActor final class WorkspaceTests: XCTestCase {
     func testSessionRoundTripPreservesTabsOptionsAndActivePane() throws {
-        let suite = "FinderBreckWorkspace-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckWorkspace-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let root = FileManager.default.temporaryDirectory
@@ -24,7 +24,7 @@ import FinderBreckCore
         XCTAssertTrue(reopened.activeRight)
     }
     func testPerWindowRestoreOverridesLastSharedSessionWithoutReplacingIt() throws {
-        let suite = "FinderBreckScene-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckScene-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let first = Workspace(preferences: defaults, startPath: URL(fileURLWithPath: "/tmp"))
@@ -41,7 +41,7 @@ import FinderBreckCore
         XCTAssertEqual(explicit.left.tab.url.path, "/")
     }
     func testWindowRegistryRestoresDistinctIDsAndPreservesQuitButRemovesClosedWindows() throws {
-        let suite = "FinderBreckWindowRegistry-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckWindowRegistry-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let a = Workspace(preferences: defaults, startPath: URL(fileURLWithPath: "/tmp"))
@@ -65,7 +65,7 @@ import FinderBreckCore
         XCTAssertEqual(WindowSessions(preferences: defaults).records.map(\.id), [idA])
     }
     func testLegacySnapshotAndInvalidActiveIndexAreSafe() throws {
-        let suite = "FinderBreckLegacy-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckLegacy-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let old = Data(#"{"left":["/tmp"],"right":["/"],"dual":false}"#.utf8)
@@ -78,7 +78,7 @@ import FinderBreckCore
         XCTAssertFalse(workspace.dual)
     }
     func testNamedPresetsPersistRestoreAndRemove() throws {
-        let suite = "FinderBreckPresets-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckPresets-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let workspace = Workspace(preferences: defaults, startPath: URL(fileURLWithPath: "/tmp"))
@@ -90,7 +90,7 @@ import FinderBreckCore
         XCTAssertTrue(Workspace(preferences: defaults, startPath: URL(fileURLWithPath: "/tmp")).presets.isEmpty)
     }
     func testFolderBookmarksPersistNamesOrderAndVisibility() throws {
-        let suite = "FinderBreckBookmarks-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckBookmarks-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let workspace = Workspace(preferences: defaults, startPath: URL(fileURLWithPath: "/tmp"))
@@ -109,7 +109,7 @@ import FinderBreckCore
         XCTAssertFalse(Workspace(preferences: defaults).bookmarksVisible)
     }
     func testWindowWorkspacesNavigateIndependentlyButShareQueue() throws {
-        let suite = "FinderBreckWindows-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckWindows-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let queue = TransferQueue()

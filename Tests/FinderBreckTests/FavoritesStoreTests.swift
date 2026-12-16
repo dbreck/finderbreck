@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor final class FavoritesStoreTests: XCTestCase {
     func testCollapsibleManualGroupsPreserveOrderAndPersistence() throws {
-        let suite = "FinderBreckFavorites-\(UUID())"
+        let suite = NSTemporaryDirectory() + "FinderBreckFavorites-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 

@@ -26,9 +26,7 @@ public struct FileEntry: Identifiable, Sendable {
 
 public enum FileBrowser {
     public static func listDirectory(at url: URL, includeHidden: Bool = false) throws -> [FileEntry] {
-        let urls = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil,
-            options: includeHidden ? [] : [.skipsHiddenFiles])
-        return try urls.map(FileEntry.init).sorted {
+        return try DirectoryListing.children(of: url, includeHidden: includeHidden).map { try FileEntry(url: $0.url) }.sorted {
             if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }

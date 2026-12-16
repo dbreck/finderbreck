@@ -21,7 +21,7 @@ final class ColumnInspectorInteractionTests: XCTestCase {
 
     func testColumnViewRemainsHitTestableAndFreeOfQLPreviewViewWhenInspectorOpen() {
         _ = NSApplication.shared
-        let prefs = UserDefaults(suiteName: "FinderBreckColInspector-\(UUID().uuidString)")!
+        let prefs = UserDefaults(suiteName: NSTemporaryDirectory() + "FinderBreckColInspector-\(UUID().uuidString)")!
         let rootDir = URL(fileURLWithPath: "/Users/dannybreckenridge/Applications/finderbreck")
         let workspace = Workspace(preferences: prefs, startPath: rootDir)
         workspace.dual = false

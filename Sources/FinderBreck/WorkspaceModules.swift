@@ -88,7 +88,8 @@ struct DockMenu: View {
 
     func start(at url: URL) {
         stop()
-        guard url.isFileURL, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
+        var isFolder: ObjCBool = false
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue else {
             message = "Folder unavailable"; return
         }
         let view = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 760, height: 210))
@@ -113,6 +114,15 @@ struct DockMenu: View {
         let escaped = PathFormatter.shellEscape(target.path)
         terminal.send(txt: "cd \(escaped)\n")
         folder = target
+    }
+
+    /// Types a command into the shell. False when something is already running there.
+    func run(_ command: String, at url: URL) -> Bool {
+        guard active else { start(at: url); terminal?.send(txt: command + "\n"); return active }
+        guard isShellIdleAtPrompt, let terminal else { return false }
+        terminal.send(txt: "cd \(PathFormatter.shellEscape(url.path)) && \(command)\n")
+        folder = url.standardizedFileURL
+        return true
     }
 
     func stop() {
@@ -157,18 +167,26 @@ enum DevAppLauncher {
     ]
 
     static let terminals: [AppTarget] = [
+        AppTarget(id: "terminal", name: "Terminal", bundleIDs: ["com.apple.Terminal"], symbol: "apple.terminal"),
         AppTarget(id: "ghostty", name: "Ghostty", bundleIDs: ["com.mitchellh.ghostty"], symbol: "terminal"),
         AppTarget(id: "iterm", name: "iTerm", bundleIDs: ["com.googlecode.iterm2"], symbol: "terminal"),
-        AppTarget(id: "warp", name: "Warp", bundleIDs: ["dev.warp.Warp-Stable"], symbol: "terminal"),
-        AppTarget(id: "terminal", name: "Terminal", bundleIDs: ["com.apple.Terminal"], symbol: "apple.terminal")
+        AppTarget(id: "warp", name: "Warp", bundleIDs: ["dev.warp.Warp-Stable"], symbol: "terminal")
     ]
 
     static func installedEditors() -> [AppTarget] { editors.filter { $0.appURL != nil } }
     static func installedTerminals() -> [AppTarget] { terminals.filter { $0.appURL != nil } }
 
-    static func open(_ folder: URL, in target: AppTarget) {
+    static let editorKey = "developer.editor", terminalKey = "developer.terminal"
+    /// The app chosen in Settings, or the first one installed.
+    static func preferred(from installed: [AppTarget], key: String, preferences: UserDefaults = .standard) -> AppTarget? {
+        let chosen = preferences.string(forKey: key)
+        return installed.first { $0.id == chosen } ?? installed.first
+    }
+
+    static func open(_ folder: URL, in target: AppTarget) { open([folder], in: target) }
+    static func open(_ urls: [URL], in target: AppTarget) {
         guard let app = target.appURL else { return }
-        NSWorkspace.shared.open([folder], withApplicationAt: app, configuration: .init(), completionHandler: nil)
+        NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: .init(), completionHandler: nil)
     }
 }
 
@@ -318,10 +336,12 @@ enum WindowFillGeometry {
 
 struct WindowFrameRestorer: NSViewRepresentable {
     let id: UUID
+    let opened: (NSWindow) -> Void
 
     @MainActor
     final class Anchor: NSView {
         var key = ""
+        var opened: ((NSWindow) -> Void)?
         private var savedRestoreFrame: NSRect?
         nonisolated(unsafe) private var eventMonitor: Any?
 
@@ -341,6 +361,7 @@ struct WindowFrameRestorer: NSViewRepresentable {
                 window.setFrameAutosaveName(key)
             }
             installToolbarDoubleClickMonitor(for: window)
+            opened?(window)
         }
 
         deinit {
@@ -413,6 +434,7 @@ struct WindowFrameRestorer: NSViewRepresentable {
     func makeNSView(context: Context) -> Anchor {
         let view = Anchor()
         view.key = "FinderBreck.browser." + id.uuidString
+        view.opened = opened
         return view
     }
     func updateNSView(_ view: Anchor, context: Context) {}

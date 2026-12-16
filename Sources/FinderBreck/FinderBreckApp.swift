@@ -2,51 +2,36 @@ import SwiftUI
 import AppKit
 import FinderBreckCore
 
-private struct BrowserWorkspaceKey: FocusedValueKey { typealias Value = Workspace }
-extension FocusedValues {
-    var browserWorkspace: Workspace? {
-        get { self[BrowserWorkspaceKey.self] }
-        set { self[BrowserWorkspaceKey.self] = newValue }
-    }
-}
-
-extension Notification.Name {
-    static let finderBreckOpenFind = Notification.Name("FinderBreck.OpenFind")
-    static let finderBreckOpenPalette = Notification.Name("FinderBreck.OpenPalette")
-    static let finderBreckOpenTrash = Notification.Name("FinderBreck.OpenTrash")
-    static let finderBreckPinCurrent = Notification.Name("FinderBreck.PinCurrent")
-    static let finderBreckOpenExternalURLs = Notification.Name("FinderBreck.OpenExternalURLs")
-}
-
-@MainActor
-final class ExternalOpenQueue {
+/// Files and folders other apps asked for, held until a window is ready to show them.
+@MainActor final class ExternalOpenQueue {
     static let shared = ExternalOpenQueue()
-    private var pending: [URL] = []
-
-    func enqueue(_ urls: [URL]) {
-        let fileURLs = urls.filter(\.isFileURL)
-        guard !fileURLs.isEmpty else { return }
-        pending.append(contentsOf: fileURLs)
-        NotificationCenter.default.post(name: .finderBreckOpenExternalURLs, object: nil)
+    static let arrived = Notification.Name("FinderBreck.OpenExternalURLs")
+    struct Request: Equatable {
+        let urls: [URL]
+        /// Show the items in their folder instead of opening them.
+        let selecting: Bool
     }
+    private var pending: [Request] = []
 
-    func drain() -> [URL] {
-        let items = pending
-        pending.removeAll()
-        return items
+    func enqueue(_ urls: [URL], selecting: Bool = false) {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
+        pending.append(Request(urls: files, selecting: selecting))
+        NotificationCenter.default.post(name: Self.arrived, object: nil)
     }
+    func drain() -> [Request] { defer { pending = [] }; return pending }
 }
 
 @main struct FinderBreckApp: App {
     @State private var transfers = TransferQueue(journalURL: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/FinderBreck/transfer-queue.json"))
-    @Bindable private var theme = AppTheme.shared
+    private let theme = AppTheme.shared
     @FocusedValue(\.browserWorkspace) private var workspace
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
         WindowGroup("FinderBreck", id: "browser", for: UUID.self) { $windowID in
             WorkspaceHost(transfers: transfers, sessions: .shared, windowID: $windowID)
-                .frame(minWidth: 1000, minHeight: 640)
+                .frame(minWidth: 720, minHeight: 480)
                 .tint(theme.accentColor)
                 .preferredColorScheme(theme.appearance.colorScheme)
                 .onAppear { delegate.transfers = transfers; delegate.sessions = .shared }
@@ -68,20 +53,21 @@ private struct WorkspaceHost: View {
     @Binding var windowID: UUID?
     @Environment(\.openWindow) private var openWindow
     @State private var workspace: Workspace?
+    /// The browser window used last. New windows start as a copy of it, and requests from other apps go to it.
+    private static weak var front: Workspace?
 
     var body: some View {
         Group {
             if let workspace {
                 BrowserWindow(workspace: workspace)
-                    .background { if let windowID { WindowFrameRestorer(id: windowID) } }
+                    .background { if let windowID { WindowFrameRestorer(id: windowID) { workspace.window = $0 } } }
                     .focusedSceneValue(\.browserWorkspace, workspace)
-                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in workspace.refresh() }
-                    .onReceive(NotificationCenter.default.publisher(for: .finderBreckOpenExternalURLs)) { _ in
-                        guard NSApp.keyWindow != nil || sessions.snapshot(for: windowID ?? UUID()) != nil || true else { return }
-                        let urls = ExternalOpenQueue.shared.drain()
-                        if !urls.isEmpty { workspace.revealExternalURLs(urls) }
-                    }
-            } else { ProgressView("Opening workspace…") }
+                    // Otherwise every folder or file sent by another app also opens a new window.
+                    .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+                    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeMainNotification)) { if ($0.object as? NSWindow) === workspace.window { Self.front = workspace } }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in AppTheme.shared.forgetCustomIcons(); workspace.recheck() }
+                    .onReceive(NotificationCenter.default.publisher(for: ExternalOpenQueue.arrived)) { _ in if Self.front == nil || Self.front === workspace { showRequests(in: workspace) } }
+            } else { Color.clear }
         }
         .task {
             // View initializers run repeatedly. Construct this resource-owning model
@@ -89,196 +75,45 @@ private struct WorkspaceHost: View {
             if workspace == nil {
                 let id = sessions.claim(windowID)
                 windowID = id
-                let model = Workspace(transfers: transfers, restoring: sessions.snapshot(for: id))
+                let model = Workspace(transfers: transfers, restoring: sessions.snapshot(for: id) ?? Self.front?.snapshot)
                 workspace = model
                 sessions.record(id, workspace: model.snapshot)
-                let initialExternal = ExternalOpenQueue.shared.drain()
-                if !initialExternal.isEmpty { model.revealExternalURLs(initialExternal) }
+                showRequests(in: model)
                 for other in sessions.additionalWindows(excluding: id) { openWindow(id: "browser", value: other) }
             }
         }
         .onChange(of: workspace?.snapshot) {
             if let id = windowID, let snapshot = workspace?.snapshot { sessions.record(id, workspace: snapshot) }
         }
-        .onDisappear { workspace?.shell.stop(); if let id = windowID { sessions.close(id) } }
+        .onDisappear {
+            workspace?.shell.stop(); workspace?.saveSession()
+            if Self.front === workspace { Self.front = nil }
+            if let id = windowID { sessions.close(id) }
+        }
+    }
+    private func showRequests(in workspace: Workspace) {
+        for request in ExternalOpenQueue.shared.drain() { workspace.revealExternalURLs(request.urls, selecting: request.selecting) }
     }
 }
 
-private struct BrowserCommands: Commands {
-    let workspace: Workspace?
-    var body: some Commands {
-        CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") {
-                UpdateChecker.shared.checkManually()
-            }
-        }
-        CommandGroup(replacing: .undoRedo) {
-            Button("Undo") {
-                if isTextOrTerminalFocused() {
-                    NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
-                } else if let workspace,
-                          let job = workspace.transfers.jobs.last(where: { $0.finished && !$0.undoOperations.isEmpty && !$0.undoSubmitted && !$0.label.hasPrefix("Undo: ") }) {
-                    workspace.transfers.undoMoves(job)
-                }
-            }
-            .keyboardShortcut("z", modifiers: .command)
-
-            Button("Redo") {
-                if isTextOrTerminalFocused() {
-                    NSApp.sendAction(Selector(("redo:")), to: nil, from: nil)
-                } else if let workspace,
-                          let job = workspace.transfers.jobs.last(where: { $0.finished && !$0.undoOperations.isEmpty && !$0.undoSubmitted && $0.label.hasPrefix("Undo: ") }) {
-                    workspace.transfers.undoMoves(job)
-                }
-            }
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-        }
-        CommandGroup(replacing: .pasteboard) {
-            Button("Cut") {
-                if isTextOrTerminalFocused() {
-                    NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil)
-                } else {
-                    workspace?.cutFiles()
-                }
-            }
-            .keyboardShortcut("x", modifiers: .command)
-
-            Button("Copy") {
-                if isTextOrTerminalFocused() {
-                    NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
-                } else {
-                    workspace?.copyFiles()
-                }
-            }
-            .keyboardShortcut("c", modifiers: .command)
-
-            Button("Paste") {
-                if isTextOrTerminalFocused() {
-                    NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
-                } else {
-                    workspace?.pasteFilesSmart(forceMove: false)
-                }
-            }
-            .keyboardShortcut("v", modifiers: .command)
-
-            Button("Move Items Here") {
-                if !isTextOrTerminalFocused() {
-                    workspace?.pasteFilesSmart(forceMove: true)
-                }
-            }
-            .keyboardShortcut("v", modifiers: [.command, .option])
-
-            Divider()
-
-            Button("Select All") {
-                if isTextOrTerminalFocused() {
-                    NSApp.sendAction(#selector(NSResponder.selectAll(_:)), to: nil, from: nil)
-                } else if let workspace {
-                    let all = workspace.active.tab.visible.map(\.url)
-                    workspace.active.tab.selection = Set(all)
-                }
-            }
-            .keyboardShortcut("a", modifiers: .command)
-        }
-        CommandGroup(after: .newItem) {
-            if let workspace {
-                Button("New Tab") { workspace.active.add() }.keyboardShortcut("t")
-                Button("Close Tab") { workspace.active.close(workspace.active.activeID) }.keyboardShortcut("w", modifiers: [.command, .shift])
-                Button("Open Folder…") { workspace.chooseFolder() }.keyboardShortcut("o", modifiers: [.command, .shift])
-                Divider()
-                Menu("New File from Template") {
-                    Button("Empty File (Untitled.txt)") { workspace.createFileFromTemplate(name: "Untitled.txt", contents: "") }
-                    Button("HTML Page (index.html)") {
-                        workspace.createFileFromTemplate(name: "index.html", contents: "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>Untitled</title>\n</head>\n<body>\n</body>\n</html>\n")
-                    }
-                    Button("Stylesheet (style.css)") { workspace.createFileFromTemplate(name: "style.css", contents: "/* Styles */\n") }
-                    Button("Markdown Note (NOTES.md)") { workspace.createFileFromTemplate(name: "NOTES.md", contents: "# Notes\n\n") }
-                    Button("React Component (Component.tsx)") {
-                        workspace.createFileFromTemplate(name: "Component.tsx", contents: "export function Component() {\n  return <div />;\n}\n")
-                    }
-                }
-            }
-        }
-        CommandGroup(before: .toolbar) {
-            if let workspace {
-                Picker("View As", selection: Binding(get: { workspace.active.tab.viewMode }, set: { workspace.active.tab.viewMode = $0 })) {
-                    Text("Icons").tag(BrowserViewMode.icons).keyboardShortcut("1")
-                    Text("List").tag(BrowserViewMode.list).keyboardShortcut("2")
-                    Text("Columns").tag(BrowserViewMode.columns).keyboardShortcut("3")
-                }
-                Divider()
-            }
-        }
-        CommandGroup(after: .toolbar) {
-            Menu("Toolbar Display") {
-                Button("Icons and Text") { setToolbarDisplay(.iconAndLabel) }
-                Button("Icons Only") { setToolbarDisplay(.iconOnly) }
-                Button("Text Only") { setToolbarDisplay(.labelOnly) }
-            }
-        }
-        CommandMenu("Browse") {
-            if let workspace {
-                Button("Command Palette…") { NotificationCenter.default.post(name: .finderBreckOpenPalette, object: nil) }
-                    .keyboardShortcut("k", modifiers: .command)
-                Button("Find Files…") { NotificationCenter.default.post(name: .finderBreckOpenFind, object: nil) }
-                    .keyboardShortcut("f", modifiers: .command)
-                Button("Filter Current Folder") { NotificationCenter.default.post(name: .finderBreckFocusFilter, object: nil) }
-                    .keyboardShortcut("f", modifiers: [.command, .option])
-                Button("Go to Folder Path…") { NotificationCenter.default.post(name: .finderBreckFocusPath, object: nil) }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
-                Divider()
-                Button("Back") { workspace.active.tab.back() }.keyboardShortcut("[")
-                Button("Forward") { workspace.active.tab.forward() }.keyboardShortcut("]")
-                Button("Enclosing Folder") { workspace.active.tab.navigate(workspace.active.tab.url.deletingLastPathComponent()) }.keyboardShortcut(.upArrow, modifiers: .command)
-                Button("Refresh") { workspace.refresh() }.keyboardShortcut("r")
-                Divider()
-                Toggle("Dual Pane", isOn: Binding(get: { workspace.dual }, set: { workspace.dual = $0 })).keyboardShortcut("d", modifiers: [.command, .shift])
-                Toggle("Stack Panes Vertically", isOn: Binding(get: { workspace.stackedPanes }, set: { workspace.stackedPanes = $0 }))
-                Toggle("Inspector", isOn: Binding(get: { workspace.inspector }, set: { workspace.inspector = $0 })).keyboardShortcut("i", modifiers: [.command, .option])
-                Toggle("Embedded Terminal", isOn: Binding(get: { workspace.shellVisible }, set: { workspace.shellVisible = $0 })).keyboardShortcut("j", modifiers: [.command, .option])
-                Toggle("Bookmark Bar", isOn: Binding(get: { workspace.bookmarksVisible }, set: { workspace.bookmarksVisible = $0 }))
-                Toggle("Collection Shelf", isOn: Binding(get: { workspace.shelfVisible }, set: { workspace.shelfVisible = $0 }))
-                Button("Show / Hide Hidden Files") { workspace.active.tab.showHidden.toggle(); workspace.active.tab.reload() }.keyboardShortcut(".", modifiers: [.command, .shift])
-                Divider()
-                Button("Copy POSIX Path") { workspace.copyPaths(as: .posix) }.keyboardShortcut("c", modifiers: [.command, .option])
-                Button("Copy Shell-Escaped Path") { workspace.copyPaths(as: .shellEscaped) }.keyboardShortcut("c", modifiers: [.command, .option, .shift])
-                Menu("Copy Path As") {
-                    ForEach(PathCopyFormat.allCases) { style in
-                        Button(style.rawValue) { workspace.copyPaths(as: style) }
-                    }
-                }
-                Button("Paste Files…") { workspace.pasteFiles() }.keyboardShortcut("v", modifiers: [.command, .shift])
-                Button("Pin Current Folder to Favorites…") { NotificationCenter.default.post(name: .finderBreckPinCurrent, object: nil) }
-                Divider()
-                Button("Move to Trash…") { workspace.trashSelection() }.keyboardShortcut(.delete, modifiers: .command)
-                Button("Delete Immediately…") { workspace.deleteSelectionPermanently() }.keyboardShortcut(.delete, modifiers: [.command, .option])
-                Button("Manage / Empty Trash…") { NotificationCenter.default.post(name: .finderBreckOpenTrash, object: nil) }
-                Divider()
-                Button("Open External Terminal Here") { workspace.terminal() }
-                Button("Save Workspace") { workspace.saveWorkspace() }
-                Button("Restore Workspace") { workspace.restoreWorkspace() }
-            }
-        }
-    }
-
-    private func isTextOrTerminalFocused() -> Bool {
-        guard let responder = NSApp.keyWindow?.firstResponder else { return false }
-        if responder is NSText || responder is NSTextView { return true }
-        let className = NSStringFromClass(type(of: responder))
-        if className.contains("Terminal") || className.contains("FieldEditor") { return true }
-        return false
-    }
-
-    private func setToolbarDisplay(_ mode: NSToolbar.DisplayMode) {
-        guard let toolbar = NSApp.keyWindow?.toolbar else { return }
-        toolbar.autosavesConfiguration = true
-        toolbar.displayMode = mode
-    }
-}
-
-final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var transfers: TransferQueue?
     weak var sessions: WindowSessions?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // The browser has its own tabs.
+        NSWindow.allowsAutomaticWindowTabbing = false
+        // "Show in Finder" arrives as "reveal" or "select", whichever the other app uses.
+        for id in ["mvis", "slct"] {
+            NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(reveal(_:withReplyEvent:)), forEventClass: AEEventClass(kAEMiscStandards), andEventID: AEEventID(NSHFSTypeCodeFromFileType("'\(id)'")))
+        }
+    }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // A bundle is brought forward by whoever opened it. `swift run` has nobody to do that.
+        if Bundle.main.bundleURL.pathExtension != "app" { NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true) }
+        UpdateChecker.shared.checkOnLaunch()
+    }
+    func applicationDidBecomeActive(_ notification: Notification) { DefaultFileBrowserManager.shared.refreshStatus() }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if !UnsavedFileEditors.ids.isEmpty {
             let alert = NSAlert()
@@ -289,42 +124,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard transfers?.hasPending == true else { sessions?.terminating = true; return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "File operations are pending"
-        alert.informativeText = "Finish or cancel the queue before quitting. Copies stop at the next callback; moves and other actions finish their current item."
+        alert.messageText = "File operations are still running"
+        alert.informativeText = "Let them finish, or cancel them in the Transfer Queue, then quit."
         alert.runModal()
         return .terminateCancel
     }
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        NSAppleEventManager.shared().setEventHandler(
-            self,
-            andSelector: #selector(handleRevealAppleEvent(_:withReplyEvent:)),
-            forEventClass: AEEventClass(kAEMiscStandards),
-            andEventID: AEEventID(kAEActivate)
-        )
-        UpdateChecker.shared.checkOnLaunch()
+    /// Being asked for again, as "Show in Finder" does, needs a new window only when there is none.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { !hasVisibleWindows }
+    func application(_ application: NSApplication, open urls: [URL]) { ExternalOpenQueue.shared.enqueue(urls) }
+    @objc private func reveal(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+        ExternalOpenQueue.shared.enqueue(Self.files(in: event.paramDescriptor(forKeyword: keyDirectObject)), selecting: true)
     }
-    func application(_ application: NSApplication, open urls: [URL]) {
-        Task { @MainActor in
-            ExternalOpenQueue.shared.enqueue(urls)
-        }
-    }
-    @objc private func handleRevealAppleEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
-        guard let direct = event.paramDescriptor(forKeyword: keyDirectObject) else { return }
-        var urls: [URL] = []
-        if direct.descriptorType == typeAEList {
-            for i in 1...max(1, direct.numberOfItems) {
-                if let item = direct.atIndex(i)?.fileURLValue { urls.append(item) }
-            }
-        } else if let single = direct.fileURLValue {
-            urls.append(single)
-        }
-        if !urls.isEmpty {
-            Task { @MainActor in
-                ExternalOpenQueue.shared.enqueue(urls)
-            }
-        }
+    static func files(in direct: NSAppleEventDescriptor?) -> [URL] {
+        guard let direct else { return [] }
+        guard direct.descriptorType == typeAEList else { return [direct.fileURLValue].compactMap { $0 } }
+        return direct.numberOfItems == 0 ? [] : (1...direct.numberOfItems).compactMap { direct.atIndex($0)?.fileURLValue }
     }
     func applicationWillTerminate(_ notification: Notification) { ShellSession.stopAll() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { transfers?.hasPending != true }

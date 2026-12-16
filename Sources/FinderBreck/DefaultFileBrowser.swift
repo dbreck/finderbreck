@@ -11,9 +11,10 @@ final class DefaultFileBrowserManager {
     static let shared = DefaultFileBrowserManager()
     static let finderBreckBundleID = "com.clearph.finderbreck"
     static let appleFinderBundleID = "com.apple.finder"
+    private static let fileViewerKey = "NSFileViewer" as CFString
 
-    var currentFileViewerBundleID: String = ""
-    var statusMessage: String?
+    private(set) var currentFileViewerBundleID = ""
+    private(set) var statusMessage: String?
 
     var isDefaultFileBrowser: Bool {
         currentFileViewerBundleID == Self.finderBreckBundleID
@@ -24,41 +25,29 @@ final class DefaultFileBrowserManager {
     }
 
     func refreshStatus() {
-        let global = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
-        currentFileViewerBundleID = (global?["NSFileViewer"] as? String) ?? Self.appleFinderBundleID
+        let chosen = CFPreferencesCopyValue(Self.fileViewerKey, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
+        let id = chosen ?? Self.appleFinderBundleID
+        if id != currentFileViewerBundleID { currentFileViewerBundleID = id }
     }
 
-    func setFinderBreckAsDefault() {
-        registerBundleWithLaunchServices()
-        runDefaults(["write", "-g", "NSFileViewer", "-string", Self.finderBreckBundleID])
-        let status = LSSetDefaultRoleHandlerForContentType(
-            "public.folder" as CFString,
-            LSRolesMask.all,
-            Self.finderBreckBundleID as CFString
-        )
+    /// Both halves at once: where other apps send "Show in Finder", and which app opens folders.
+    func makeDefault(_ on: Bool) {
+        if on { registerBundleWithLaunchServices() }
+        CFPreferencesSetValue(Self.fileViewerKey, on ? Self.finderBreckBundleID as CFString : nil, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        let status = LSSetDefaultRoleHandlerForContentType("public.folder" as CFString, LSRolesMask.all, (on ? Self.finderBreckBundleID : Self.appleFinderBundleID) as CFString)
         refreshStatus()
-        if status == noErr {
-            statusMessage = "FinderBreck is now your default file browser. Apps that use “Show in Finder” will open FinderBreck (some open apps may need a relaunch to pick up the change)."
-        } else {
-            statusMessage = "Set NSFileViewer to FinderBreck (LaunchServices returned code \(status))."
-        }
-    }
-
-    func restoreAppleFinderAsDefault() {
-        runDefaults(["delete", "-g", "NSFileViewer"])
-        LSSetDefaultRoleHandlerForContentType(
-            "public.folder" as CFString,
-            LSRolesMask.all,
-            Self.appleFinderBundleID as CFString
-        )
-        refreshStatus()
-        statusMessage = "Restored Apple Finder as the default file browser."
+        let name = on ? "FinderBreck" : "Apple Finder"
+        if isDefaultFileBrowser != on { statusMessage = "macOS didn’t save the change, so nothing is different." }
+        else if status != noErr { statusMessage = "“Show in Finder” now opens \(name), but macOS didn’t change which app opens folders (error \(status))." }
+        else { statusMessage = "\(name) is the default now. Apps that are already open may need a restart to notice." }
     }
 
     /// Always reveals URLs in Apple's built-in Finder even when FinderBreck is set as `NSFileViewer`.
     static func revealInAppleFinder(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        if shared.isDefaultFileBrowser {
+        // Any other browser, not only this one, would receive the request below.
+        if shared.currentFileViewerBundleID != appleFinderBundleID {
             let finderURL = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
             let targets = Array(Set(urls.map { url -> URL in
                 var isDir: ObjCBool = false
@@ -81,14 +70,6 @@ final class DefaultFileBrowserManager {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: lsregister)
         task.arguments = ["-f", bundlePath]
-        try? task.run()
-        task.waitUntilExit()
-    }
-
-    private func runDefaults(_ args: [String]) {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        task.arguments = args
         try? task.run()
         task.waitUntilExit()
     }

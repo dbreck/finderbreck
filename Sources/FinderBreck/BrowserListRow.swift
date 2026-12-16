@@ -8,7 +8,7 @@ struct BrowserListRow {
         let groups = Dictionary(grouping: items, by: \.kind)
         let keys = groups.keys.sorted { a, b in
             if foldersFirst {
-                let aFolder = groups[a]!.allSatisfy(\.directory), bFolder = groups[b]!.allSatisfy(\.directory)
+                let aFolder = groups[a]!.allSatisfy(\.browsable), bFolder = groups[b]!.allSatisfy(\.browsable)
                 if aFolder != bFolder { return aFolder }
             }
             let comparison = a.localizedStandardCompare(b)
