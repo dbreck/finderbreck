@@ -428,7 +428,11 @@ struct FavoritesSidebar: View {
                     }
                     if !recents.isEmpty {
                         SidebarHeading(title: "Recent Folders", count: recents.count, collapsed: store.recentCollapsed) { fold { store.recentCollapsed.toggle() } }
-                            .contextMenu { Button("Clear Recent Folders") { workspace.clearRecents() } }
+                            .sidebarContextMenu {
+                                let menu = NSMenu()
+                                menu.add("Clear Recent Folders", symbol: "trash") { workspace.clearRecents() }
+                                return menu
+                            }
                         if !store.recentCollapsed { ForEach(recents, id: \.path) { recent($0, here: here) } }
                     }
                     if !places.locations.isEmpty {
@@ -484,15 +488,29 @@ struct FavoritesSidebar: View {
         SidebarHeading(title: group.name, count: group.children.count, collapsed: group.isCollapsed, node: group) { fold { store.toggleCollapse(group.id) } }
             .onDrag { SidebarDrag.begin(group.id) }
             .modifier(SidebarDropTarget(workspace: workspace, store: store, node: group, folder: nil))
-            .contextMenu {
-                Button("Add This Folder to “\(group.name)”…") { workspace.present(.favorite(FavoritesStore.suggestedNode(for: workspace.active.tab.url), group: group.id, isNew: true)) }
-                if !group.children.isEmpty { Button("Open All in Tabs") { for child in group.children { if let path = child.path { workspace.visit(URL(fileURLWithPath: path), in: .newTab) } } } }
-                Button("Edit Group…") { workspace.present(.favorite(group, group: nil, isNew: false)) }
-                Divider()
-                Button("Move Up") { store.moveTopLevel(group.id, by: -1) }
-                Button("Move Down") { store.moveTopLevel(group.id, by: 1) }
-                Divider()
-                Button(group.children.isEmpty ? "Delete Group" : "Delete Group and \(group.children.count) Favorites", role: .destructive) { store.remove(group.id) }
+            .sidebarContextMenu {
+                let menu = NSMenu()
+                menu.add("Add This Folder to “\(group.name)”…", symbol: "folder.badge.plus") {
+                    presentAfterMenu(.favorite(FavoritesStore.suggestedNode(for: workspace.active.tab.url), group: group.id, isNew: true))
+                }
+                if !group.children.isEmpty {
+                    menu.add("Open All in Tabs", symbol: "plus.square.on.square") {
+                        for child in group.children {
+                            if let path = child.path { workspace.visit(URL(fileURLWithPath: path), in: .newTab) }
+                        }
+                    }
+                }
+                menu.add("Edit Group…", symbol: "pencil") {
+                    presentAfterMenu(.favorite(group, group: nil, isNew: false))
+                }
+                menu.addDivider()
+                menu.add("Move Up", symbol: "arrow.up") { store.moveTopLevel(group.id, by: -1) }
+                menu.add("Move Down", symbol: "arrow.down") { store.moveTopLevel(group.id, by: 1) }
+                menu.addDivider()
+                menu.add(group.children.isEmpty ? "Delete Group" : "Delete Group and \(group.children.count) Favorites", symbol: "trash") {
+                    store.remove(group.id)
+                }
+                return menu
             }
         if !group.isCollapsed {
             ForEach(group.children) { favorite($0, in: group.id, here: here).padding(.leading, zoomed(8)) }
@@ -508,30 +526,48 @@ struct FavoritesSidebar: View {
             .opacity(missing ? 0.45 : 1)
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .help(missing ? "\(path)\nThis folder can’t be found. It may have been moved, or its disk isn’t connected." : places.targets[path].map { "\($0)\nLinked from \(path)" } ?? path)
         .onDrag { SidebarDrag.begin(node.id) }
         .modifier(SidebarDropTarget(workspace: workspace, store: store, node: node, folder: places.folder(at: path)))
-        .contextMenu {
-            placeMenu(saved)
-            Button(missing ? "Locate…" : "Edit Name, Icon and Color…") { workspace.present(.favorite(node, group: group, isNew: false)) }
-            Menu("Move to Group") {
-                Button("No Group") { store.moveNode(node.id, toGroup: nil) }.disabled(group == nil)
-                if !store.groups.isEmpty { Divider() }
-                ForEach(store.groups) { other in Button(other.name) { store.moveNode(node.id, toGroup: other.id) }.disabled(group == other.id) }
+        .sidebarContextMenu {
+            let menu = NSMenu()
+            addPlaceItems(for: saved, to: menu)
+            menu.add(missing ? "Locate…" : "Edit Name, Icon and Color…", symbol: "pencil") {
+                presentAfterMenu(.favorite(node, group: group, isNew: false))
             }
-            Button("Move Up") { if let group { store.moveChild(node.id, inGroup: group, by: -1) } else { store.moveTopLevel(node.id, by: -1) } }
-            Button("Move Down") { if let group { store.moveChild(node.id, inGroup: group, by: 1) } else { store.moveTopLevel(node.id, by: 1) } }
-            Divider()
-            Button("Remove from Favorites", role: .destructive) { store.remove(node.id) }
+            menu.addMenu("Move to Group", symbol: "folder") { sub in
+                sub.add("No Group", enabled: group != nil) { store.moveNode(node.id, toGroup: nil) }
+                if !store.groups.isEmpty { sub.addDivider() }
+                for other in store.groups {
+                    sub.add(other.name, enabled: group != other.id) { store.moveNode(node.id, toGroup: other.id) }
+                }
+            }
+            menu.add("Move Up", symbol: "arrow.up") {
+                if let group { store.moveChild(node.id, inGroup: group, by: -1) } else { store.moveTopLevel(node.id, by: -1) }
+            }
+            menu.add("Move Down", symbol: "arrow.down") {
+                if let group { store.moveChild(node.id, inGroup: group, by: 1) } else { store.moveTopLevel(node.id, by: 1) }
+            }
+            menu.addDivider()
+            menu.add("Remove from Favorites", symbol: "trash") { store.remove(node.id) }
+            return menu
         }
     }
+
+    private func presentAfterMenu(_ kind: WindowSheet) {
+        DispatchQueue.main.async {
+            workspace.present(kind)
+        }
+    }
+
     /// The same for anything that leads to a folder.
-    @ViewBuilder private func placeMenu(_ folder: URL) -> some View {
-        Button("Open in New Tab") { workspace.visit(folder, in: .newTab) }
-        Button("Open in Other Pane") { workspace.visit(folder, in: .otherPane) }
-        Button("Copy Path") { workspace.copyPaths(as: .posix, urls: [places.folder(at: folder.path)]) }
-        Button("Open in Terminal") { workspace.terminal(at: places.folder(at: folder.path)) }
-        Divider()
+    private func addPlaceItems(for folder: URL, to menu: NSMenu) {
+        menu.add("Open in New Tab", symbol: "plus.square.on.square") { workspace.visit(folder, in: .newTab) }
+        menu.add("Open in Other Pane", symbol: "rectangle.split.2x1") { workspace.visit(folder, in: .otherPane) }
+        menu.add("Copy Path", symbol: "doc.on.doc") { workspace.copyPaths(as: .posix, urls: [places.folder(at: folder.path)]) }
+        menu.add("Open in Terminal", symbol: "terminal") { workspace.terminal(at: places.folder(at: folder.path)) }
+        menu.addDivider()
     }
 
     // MARK: Recents and disks
@@ -541,9 +577,17 @@ struct FavoritesSidebar: View {
             SidebarLabel(name: folder.displayName, active: here == folder.path || here == places.targets[folder.path]) { FileIcon(url: folder, size: zoomed(16), isDirectory: true) }
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .help(folder.path)
         .takesFiles(into: places.folder(at: folder.path), workspace, cornerRadius: 6)
-        .contextMenu { placeMenu(folder); Button("Add to Favorites…") { workspace.pinToFavorites(folder) } }
+        .sidebarContextMenu {
+            let menu = NSMenu()
+            addPlaceItems(for: folder, to: menu)
+            menu.add("Add to Favorites…", symbol: "star") {
+                presentAfterMenu(.favorite(FavoritesStore.suggestedNode(for: folder), group: nil, isNew: true))
+            }
+            return menu
+        }
     }
 
     private func location(_ place: SidebarLocation, here: String) -> some View {
@@ -556,18 +600,25 @@ struct FavoritesSidebar: View {
             .padding(.trailing, place.ejectable ? zoomed(20) : 0)
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .overlay(alignment: .trailing) {
             if place.ejectable {
                 Button { eject(place) } label: { Image(systemName: "eject.fill").font(.ui(10)).foregroundStyle(.secondary).frame(width: zoomed(20), height: zoomed(20)) }
-                    .buttonStyle(.press).help("Eject \(place.name)").accessibilityLabel("Eject \(place.name)")
+                    .buttonStyle(.press).focusEffectDisabled().help("Eject \(place.name)").accessibilityLabel("Eject \(place.name)")
             }
         }
         .help(place.detail.isEmpty ? place.url.path : "\(place.url.path)\n\(place.detail)")
         .takesFiles(into: place.url, workspace, cornerRadius: 6)
-        .contextMenu {
-            placeMenu(place.url)
-            Button("Add to Favorites…") { workspace.pinToFavorites(place.url) }
-            if place.ejectable { Button("Eject") { eject(place) } }
+        .sidebarContextMenu {
+            let menu = NSMenu()
+            addPlaceItems(for: place.url, to: menu)
+            menu.add("Add to Favorites…", symbol: "star") {
+                presentAfterMenu(.favorite(FavoritesStore.suggestedNode(for: place.url), group: nil, isNew: true))
+            }
+            if place.ejectable {
+                menu.add("Eject", symbol: "eject") { eject(place) }
+            }
+            return menu
         }
     }
     private func eject(_ place: SidebarLocation) {
@@ -612,6 +663,7 @@ private struct SidebarHeading: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .accessibilityLabel(title)
         .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
     }
@@ -667,6 +719,8 @@ private struct SidebarDropTarget: ViewModifier, DropDelegate {
             .overlay { if spot == .into { RoundedRectangle(cornerRadius: 6).stroke(accent, lineWidth: 2) } }
             .overlay(alignment: spot == .before ? .top : .bottom) { if spot == .before || spot == .after { Capsule().fill(accent).frame(height: 2) } }
             .onDrop(of: [.fileURL, .utf8PlainText], delegate: self)
+            .onChange(of: workspace.sheet != nil) { _, showing in if showing { spot = nil } }
+            .onDisappear { spot = nil }
     }
     private func plan(_ info: DropInfo) -> (spot: FavoritesStore.Spot, operation: DropOperation)? {
         let place = info.location.y / max(1, height)
@@ -737,219 +791,105 @@ struct SidebarNodeIcon: View {
             if let image = AppTheme.shared.picture(at: path) { Image(nsImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)) }
             else { symbol("photo").opacity(0.6) }
         case .symbol(let name): symbol(name)
-        case .emoji(let emoji): Text(emoji).font(.system(size: size * 0.85))
+        case .emoji(let emoji): Text(emoji).font(.system(size: size * 0.85)).lineLimit(1).minimumScaleFactor(0.6)
         }
     }
-    private func symbol(_ name: String) -> some View { Image(systemName: name).font(.system(size: size * 0.8)).foregroundStyle(tint) }
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: size * 0.78, weight: .medium))
+            .foregroundStyle(tint)
+            .minimumScaleFactor(0.75)
+    }
 }
 
-struct FavoriteEditorSheet: View {
-    let store: FavoritesStore
-    let initial: SidebarNode
-    let initialGroupID: UUID?
-    let isNew: Bool
-    @Environment(\.dismiss) private var dismiss
+// MARK: - Native AppKit Sidebar Context Menu
 
-    @State private var name: String
-    @State private var path: String
-    @State private var isGroup: Bool
-    @State private var iconChoice: Int // 0 = auto, 1 = symbol, 2 = emoji, 3 = image
-    @State private var symbolName: String
-    @State private var emojiText: String
-    @State private var imagePath: String
-    @State private var badgeSymbol: String
-    @State private var tintHex: String
-    @State private var selectedGroupID: UUID?
-
-    private static let symbolChoices = [
-        "folder.fill", "house.fill", "star.fill", "globe", "paintbrush.fill",
-        "hammer.fill", "terminal.fill", "chevron.left.forwardslash.chevron.right",
-        "photo.fill", "doc.text.fill", "archivebox.fill", "tray.full.fill",
-        "externaldrive.fill", "building.2.fill", "briefcase.fill", "sparkles"
-    ]
-    private static let badgeChoices: [(String, String)] = [
-        ("None", ""),
-        ("Theme", "paintbrush.fill"),
-        ("Code", "chevron.left.forwardslash.chevron.right"),
-        ("Build", "hammer.fill"),
-        ("Plugin", "powerplug.fill"),
-        ("Globe", "globe"),
-        ("Star", "star.fill")
-    ]
-    private static let colorChoices: [(String, String)] = [
-        ("None", ""),
-        ("Magenta", "#E63080"),
-        ("Crimson", "#EF4444"),
-        ("Orange", "#F97316"),
-        ("Amber", "#F59E0B"),
-        ("Emerald", "#10B981"),
-        ("Cyan", "#06B6D4"),
-        ("Blue", "#3B82F6"),
-        ("Violet", "#8B5CF6")
-    ]
-
-    init(store: FavoritesStore, initial: SidebarNode, initialGroupID: UUID?, isNew: Bool) {
-        self.store = store; self.initial = initial; self.initialGroupID = initialGroupID; self.isNew = isNew
-        _name = State(initialValue: initial.name)
-        _path = State(initialValue: initial.path ?? "")
-        _isGroup = State(initialValue: initial.isGroup)
-        switch initial.iconMode {
-        case .auto: _iconChoice = State(initialValue: 0); _symbolName = State(initialValue: "folder.fill"); _emojiText = State(initialValue: "📁"); _imagePath = State(initialValue: "")
-        case .symbol(let s): _iconChoice = State(initialValue: 1); _symbolName = State(initialValue: s); _emojiText = State(initialValue: "📁"); _imagePath = State(initialValue: "")
-        case .emoji(let e): _iconChoice = State(initialValue: 2); _symbolName = State(initialValue: "folder.fill"); _emojiText = State(initialValue: e); _imagePath = State(initialValue: "")
-        case .imageFile(let p): _iconChoice = State(initialValue: 3); _symbolName = State(initialValue: "folder.fill"); _emojiText = State(initialValue: "📁"); _imagePath = State(initialValue: p)
-        }
-        _badgeSymbol = State(initialValue: initial.badgeSymbol ?? "")
-        _tintHex = State(initialValue: initial.tintHex ?? "")
-        _selectedGroupID = State(initialValue: initialGroupID)
+private extension View {
+    /// Native AppKit right-click / Ctrl+click menu that avoids SwiftUI's sticky `.contextMenu` target outline when opening sheets.
+    func sidebarContextMenu(_ build: @escaping () -> NSMenu) -> some View {
+        modifier(SidebarContextMenuModifier(build: build))
     }
+}
 
-    private var previewNode: SidebarNode {
-        let mode: SidebarIconMode
-        switch iconChoice {
-        case 1: mode = .symbol(symbolName)
-        case 2: mode = .emoji(emojiText.isEmpty ? "📁" : String(emojiText.prefix(2)))
-        case 3: mode = .imageFile(imagePath)
-        default: mode = .auto
-        }
-        return SidebarNode(
-            id: initial.id,
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled" : name.trimmingCharacters(in: .whitespacesAndNewlines),
-            path: isGroup ? nil : path,
-            iconMode: mode,
-            badgeSymbol: badgeSymbol.isEmpty ? nil : badgeSymbol,
-            tintHex: tintHex.isEmpty ? nil : tintHex,
-            isCollapsed: initial.isCollapsed,
-            children: initial.children
-        )
-    }
+private struct SidebarContextMenuModifier: ViewModifier {
+    let build: () -> NSMenu
+    @State private var menuOpen = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                SidebarNodeIcon(node: previewNode, size: 28)
-                    .padding(6)
-                    .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
-                VStack(alignment: .leading) {
-                    Text(isGroup ? (isNew ? "New Collapsible Group" : "Edit Group") : (isNew ? "Pin Folder to Favorites" : "Customize Favorite"))
-                        .font(.title3.bold())
-                    Text(isGroup ? "A collapsible sidebar heading not tied to any folder." : "Deep-link any folder with your own name, icon, badge, and color.")
-                        .font(.caption).foregroundStyle(.secondary)
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if menuOpen {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(AppTheme.shared.accentColor.opacity(0.65), lineWidth: 1.5)
+                        .allowsHitTesting(false)
                 }
             }
-
-            Form {
-                TextField("Display Label", text: $name)
-                if !isGroup {
-                    HStack {
-                        TextField("Target Folder", text: $path)
-                        Button("Choose…") { chooseFolder() }
-                    }
-                    Picker("Group", selection: $selectedGroupID) {
-                        Text("Top Level").tag(UUID?.none)
-                        ForEach(store.groups) { g in
-                            Text(g.name).tag(Optional(g.id))
-                        }
-                    }
-                }
-
-                Picker("Icon Source", selection: $iconChoice) {
-                    Text(isGroup ? "None" : "Folder Icon (Auto)").tag(0)
-                    Text("SF Symbol").tag(1)
-                    Text("Emoji").tag(2)
-                    Text("Custom Image").tag(3)
-                }.pickerStyle(.segmented)
-
-                if iconChoice == 1 {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(32)), count: 8), spacing: 6) {
-                        ForEach(Self.symbolChoices, id: \.self) { sym in
-                            Button { symbolName = sym } label: {
-                                Image(systemName: sym)
-                                    .frame(width: 28, height: 28)
-                                    .background(symbolName == sym ? Color.accentColor.opacity(0.25) : .clear, in: .rect(cornerRadius: 6))
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                } else if iconChoice == 2 {
-                    TextField("Emoji", text: $emojiText).frame(width: 80)
-                } else if iconChoice == 3 {
-                    HStack {
-                        TextField("PNG / SVG / ICNS path", text: $imagePath)
-                        Button("Pick Image…") { chooseImage() }
-                    }
-                }
-
-                if !isGroup {
-                    Picker("Corner Badge", selection: $badgeSymbol) {
-                        ForEach(Self.badgeChoices, id: \.1) { title, sym in
-                            Text(title).tag(sym)
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Color Accent")
-                    HStack(spacing: 8) {
-                        ForEach(Self.colorChoices, id: \.1) { title, hex in
-                            Button { tintHex = hex } label: {
-                                ZStack {
-                                    if hex.isEmpty {
-                                        Circle().stroke(.secondary, lineWidth: 1.5).frame(width: 18, height: 18)
-                                        Image(systemName: "slash.circle").font(.system(size: 11)).foregroundStyle(.secondary)
-                                    } else {
-                                        Circle().fill(Color(hex: hex) ?? .gray).frame(width: 18, height: 18)
-                                    }
-                                    if tintHex == hex {
-                                        Circle().strokeBorder(.white, lineWidth: 2).frame(width: 20, height: 20)
-                                    }
-                                }
-                            }.buttonStyle(.plain).help(title)
-                        }
-                    }
-                }
+            .overlay {
+                SidebarRightClickCatcher(build: build, isMenuOpen: $menuOpen)
             }
-            .formStyle(.grouped)
+            .onDisappear { menuOpen = false }
+    }
+}
 
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(isNew ? "Add" : "Save") {
-                    let built = previewNode
-                    if isNew {
-                        if built.isGroup {
-                            store.nodes.append(built)
-                            store.save()
-                        } else {
-                            store.addFolder(built, toGroup: selectedGroupID)
-                        }
-                    } else {
-                        store.update(built, targetGroupID: selectedGroupID)
-                    }
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!isGroup && path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .padding(20)
-        .frame(width: 480)
+private struct SidebarRightClickCatcher: NSViewRepresentable {
+    let build: () -> NSMenu
+    @Binding var isMenuOpen: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(isMenuOpen: $isMenuOpen) }
+
+    func makeNSView(context: Context) -> RightClickCatcherView {
+        let view = RightClickCatcherView()
+        view.buildMenu = build
+        view.menuDelegate = context.coordinator
+        return view
     }
 
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true; panel.canChooseFiles = false
-        if !path.isEmpty { panel.directoryURL = URL(fileURLWithPath: path) }
-        if panel.runModal() == .OK, let url = panel.url {
-            path = url.path
-            if name.isEmpty { name = FavoritesStore.suggestedNode(for: url).name }
-        }
+    func updateNSView(_ view: RightClickCatcherView, context: Context) {
+        view.buildMenu = build
+        context.coordinator.isMenuOpen = $isMenuOpen
     }
 
-    private func chooseImage() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = false; panel.canChooseFiles = true
-        panel.allowedContentTypes = [.png, .jpeg, .svg, .icns, .tiff]
-        if panel.runModal() == .OK, let url = panel.url { imagePath = url.path }
+    @MainActor final class Coordinator: NSObject, NSMenuDelegate {
+        var isMenuOpen: Binding<Bool>
+        init(isMenuOpen: Binding<Bool>) { self.isMenuOpen = isMenuOpen }
+        func menuWillOpen(_ menu: NSMenu) { isMenuOpen.wrappedValue = true }
+        func menuDidClose(_ menu: NSMenu) { isMenuOpen.wrappedValue = false }
+    }
+
+    final class RightClickCatcherView: NSView {
+        var buildMenu: (() -> NSMenu)?
+        weak var menuDelegate: NSMenuDelegate?
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent else { return nil }
+            let isContextClick = event.type == .rightMouseDown
+                || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+            guard isContextClick else { return nil }
+            return super.hitTest(point)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.modifierFlags.contains(.control), let menu = preparedMenu() {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            } else {
+                super.mouseDown(with: event)
+            }
+        }
+
+        override func rightMouseDown(with event: NSEvent) {
+            if let menu = preparedMenu() {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            } else {
+                super.rightMouseDown(with: event)
+            }
+        }
+
+        private func preparedMenu() -> NSMenu? {
+            guard let menu = buildMenu?() else { return nil }
+            menu.autoenablesItems = false
+            menu.delegate = menuDelegate
+            return menu
+        }
     }
 }
 
