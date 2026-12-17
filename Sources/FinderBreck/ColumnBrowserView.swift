@@ -23,7 +23,7 @@ struct ColumnBrowserView: View {
             }
             .clipped()
             .onChange(of: tab.url.path, initial: true) {
-                if tab.columnDirectories.count == 1 { tab.columnRoot = tab.url }
+                if tab.columnDirectories.count == 1 && tab.columnRoot?.path != tab.url.path { tab.columnRoot = tab.url }
                 let last = tab.url.path
                 Task { @MainActor in await Task.yield(); proxy.scrollTo(last, anchor: .trailing) }
             }
@@ -46,7 +46,13 @@ private struct FolderColumn: View {
                 FolderColumnContents(workspace: workspace, tab: tab, folder: folder, active: active, focused: focused, listing: listing)
             } else { Color.clear.frame(width: tab.columnWidth(for: folder)) }
         }
-        .onAppear { if listing == nil { listing = BrowserTab(folder, arrangement: Self.arrangement(of: tab), seed: folder.path == tab.url.path ? tab.items : []) } }
+        .onAppear {
+            if listing == nil {
+                let matching = folder.standardizedFileURL.path == tab.url.standardizedFileURL.path
+                    && tab.items.first?.url.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
+                listing = BrowserTab(folder, arrangement: Self.arrangement(of: tab), seed: matching ? tab.items : [])
+            }
+        }
     }
     static func arrangement(of tab: BrowserTab) -> FolderArrangement { var value = tab.arrangement; value.view = .list; return value }
 }

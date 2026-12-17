@@ -89,4 +89,56 @@ import FinderBreckCore
         XCTAssertEqual(ColumnPath.directories(root: root, current: root.appendingPathComponent("link/child")).map(\.lastPathComponent), ["root", "link", "child"])
         XCTAssertEqual(ColumnPath.directories(root: URL(fileURLWithPath: "/"), current: URL(fileURLWithPath: "/tmp/root")).map(\.path), ["/", "/tmp", "/tmp/root"])
     }
+    func testDirectNavigationToDescendantStartsColumnsAtDestination() async throws {
+        let root = try fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let tab = BrowserTab(root); try await loaded(tab); tab.viewMode = .columns
+        let aURL = root.appendingPathComponent("A")
+        let deepURL = root.appendingPathComponent("A/Deep")
+
+        // Jumping directly to a subfolder (e.g. clicking a favorite) makes it the first column, with no parent column.
+        tab.navigate(aURL); try await loaded(tab)
+        XCTAssertEqual(tab.columnRoot?.path, aURL.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [aURL.path])
+
+        // Stepping into a subfolder from there appends a column, and jumping directly to the same folder re-roots at it.
+        let deep = try XCTUnwrap(tab.items.first { $0.name == "Deep" })
+        tab.selectInColumn([deep], directory: aURL); try await loaded(tab)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [aURL.path, deepURL.path])
+
+        tab.navigate(deepURL); try await loaded(tab)
+        XCTAssertEqual(tab.columnRoot?.path, deepURL.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [deepURL.path])
+
+        // Back and Forward preserve the column root from each navigation step.
+        tab.back(); try await loaded(tab)
+        XCTAssertEqual(tab.url.path, aURL.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [aURL.path])
+        tab.back(); try await loaded(tab)
+        XCTAssertEqual(tab.url.path, root.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [root.path])
+        tab.forward(); try await loaded(tab)
+        XCTAssertEqual(tab.url.path, aURL.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [aURL.path])
+    }
+    func testGoUpTrimsTrailWithinColumnRootAndReRootsAboveIt() async throws {
+        let root = try fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let aURL = root.appendingPathComponent("A")
+        let tab = BrowserTab(root); try await loaded(tab); tab.viewMode = .columns
+        let a = try XCTUnwrap(tab.items.first { $0.name == "A" })
+        tab.selectInColumn([a], directory: root); try await loaded(tab)
+        let deep = try XCTUnwrap(tab.items.first { $0.name == "Deep" })
+        tab.selectInColumn([deep], directory: aURL); try await loaded(tab)
+        XCTAssertEqual(tab.columnDirectories.map(\.lastPathComponent), [root.lastPathComponent, "A", "Deep"])
+
+        tab.goUp(); try await loaded(tab)
+        XCTAssertEqual(tab.columnDirectories.map(\.lastPathComponent), [root.lastPathComponent, "A"])
+
+        tab.goUp(); try await loaded(tab)
+        XCTAssertEqual(tab.columnDirectories.map(\.lastPathComponent), [root.lastPathComponent])
+
+        tab.goUp(); try await loaded(tab)
+        let parent = root.deletingLastPathComponent()
+        XCTAssertEqual(tab.columnRoot?.path, parent.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [parent.path])
+    }
 }

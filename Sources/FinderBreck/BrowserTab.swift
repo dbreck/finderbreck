@@ -119,7 +119,7 @@ struct FolderArrangement: Codable, Equatable, Sendable {
         let destination = ColumnPath.destination(directory: directory, selected: values.map { ($0.url, $0.browsable) })
         let newSelection = Set(values.map(\.url))
         if destination.path != url.path {
-            history.append(url); future = []
+            pushHistory()
             url = destination
             filter = ""
             columnSelection = values
@@ -183,8 +183,15 @@ struct FolderArrangement: Codable, Equatable, Sendable {
 
     // MARK: Navigation
 
-    var history: [URL] = []
-    var future: [URL] = []
+    private struct HistoryStep { var url: URL; var columnRoot: URL? }
+    private var backSteps: [HistoryStep] = []
+    private var forwardSteps: [HistoryStep] = []
+    var history: [URL] { backSteps.map(\.url) }
+    var future: [URL] { forwardSteps.map(\.url) }
+    private func pushHistory() {
+        backSteps.append(HistoryStep(url: url, columnRoot: columnRoot))
+        forwardSteps = []
+    }
     @ObservationIgnored var onNavigate: ((URL) -> Void)?
     @ObservationIgnored private var lastSelection: [String: Set<String>] = [:]
     @ObservationIgnored private var pendingSelection: Set<String> = []
@@ -210,21 +217,28 @@ struct FolderArrangement: Codable, Equatable, Sendable {
         func moved(_ place: URL) -> URL {
             Self.path(place.path, isInside: old.path) ? URL(fileURLWithPath: new.path + place.path.dropFirst(old.path.count), isDirectory: true) : place
         }
-        history = history.map(moved); future = future.map(moved); columnRoot = columnRoot.map(moved)
+        backSteps = backSteps.map { HistoryStep(url: moved($0.url), columnRoot: $0.columnRoot.map(moved)) }
+        forwardSteps = forwardSteps.map { HistoryStep(url: moved($0.url), columnRoot: $0.columnRoot.map(moved)) }
+        columnRoot = columnRoot.map(moved)
         let wanted = pendingSelection
-        go(to: moved(url), selecting: wanted)
+        go(to: moved(url), selecting: wanted, columnRoot: columnRoot)
     }
     /// The folder at `gone` was removed. Steps back out to where it was.
     func leave(_ gone: URL) {
         guard Self.path(url.path, isInside: gone.path) else { return }
-        history.removeAll { Self.path($0.path, isInside: gone.path) }
-        future.removeAll { Self.path($0.path, isInside: gone.path) }
         let parent = gone.deletingLastPathComponent()
+        func prune(_ steps: inout [HistoryStep]) {
+            steps.removeAll { Self.path($0.url.path, isInside: gone.path) }
+            for index in steps.indices {
+                if let root = steps[index].columnRoot, Self.path(root.path, isInside: gone.path) { steps[index].columnRoot = parent }
+            }
+        }
+        prune(&backSteps); prune(&forwardSteps)
         if let root = columnRoot, Self.path(root.path, isInside: gone.path) { columnRoot = parent }
-        go(to: parent)
+        go(to: parent, columnRoot: columnRoot)
     }
 
-    private func go(to destination: URL, selecting names: Set<String> = []) {
+    private func go(to destination: URL, selecting names: Set<String> = [], columnRoot desiredRoot: URL? = nil) {
         if selection.isEmpty { lastSelection[url.path] = nil }
         else if viewMode != .columns {
             if lastSelection.count >= 256 { lastSelection = [:] }
@@ -235,19 +249,36 @@ struct FolderArrangement: Codable, Equatable, Sendable {
         columnSelection = []; selection = []; filter = ""; focusedColumn = nil
         pendingSelection = names; renameRequest = nil; siblings = []
         if entering { adoptFolderView() }
+        if viewMode == .columns {
+            if let root = desiredRoot, ColumnPath.directories(root: root, current: destination).count > 1 {
+                columnRoot = root
+            } else {
+                columnRoot = destination
+            }
+        }
         load(entering: true)
     }
-    func navigate(_ destination: URL, selecting: [URL] = []) {
-        if destination.path != url.path { history.append(url); future = [] }
-        go(to: destination, selecting: Set(selecting.map(\.path)))
+    /// Navigates to `destination`. Direct jumps (favorites, Go menu, typed paths) start Column View at `destination`;
+    /// pass `keepingColumnRoot: true` when stepping within the current trail (Up, path bar).
+    func navigate(_ destination: URL, selecting: [URL] = [], keepingColumnRoot: Bool = false) {
+        if destination.path != url.path { pushHistory() }
+        go(to: destination, selecting: Set(selecting.map(\.path)), columnRoot: keepingColumnRoot ? columnRoot : nil)
         onNavigate?(destination)
     }
-    func back() { guard let previous = history.popLast() else { return }; future.append(url); go(to: previous, selecting: placeLeft(in: previous)) }
-    func forward() { guard let next = future.popLast() else { return }; history.append(url); go(to: next, selecting: placeLeft(in: next)) }
+    func back() {
+        guard let previous = backSteps.popLast() else { return }
+        forwardSteps.append(HistoryStep(url: url, columnRoot: columnRoot))
+        go(to: previous.url, selecting: placeLeft(in: previous.url), columnRoot: previous.columnRoot)
+    }
+    func forward() {
+        guard let next = forwardSteps.popLast() else { return }
+        backSteps.append(HistoryStep(url: url, columnRoot: columnRoot))
+        go(to: next.url, selecting: placeLeft(in: next.url), columnRoot: next.columnRoot)
+    }
     var canGoUp: Bool { url.path != "/" }
     func goUp() {
         guard canGoUp else { return }
-        navigate(url.deletingLastPathComponent(), selecting: viewMode == .columns ? [] : [url])
+        navigate(url.deletingLastPathComponent(), selecting: viewMode == .columns ? [] : [url], keepingColumnRoot: true)
     }
     /// Returning to a folder lands where the user left it, or on the folder they came out of.
     private func placeLeft(in destination: URL) -> Set<String> {

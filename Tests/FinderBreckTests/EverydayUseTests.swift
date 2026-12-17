@@ -58,6 +58,40 @@ import AppKit
         XCTAssertEqual(tab.url.path, root.appendingPathComponent("project").path)
         XCTAssertEqual(Set(tab.items.map(\.name)), ["inner", "notes.txt"])
     }
+    /// Clicking a favorite in Column View must show the favorite's contents as the first column, not its parent folder.
+    func testClickingChildFavoriteInColumnViewShowsFavoriteAsFirstColumn() throws {
+        try start()
+        tab.viewMode = .columns
+        tab.navigate(root)
+        wait { self.tab.items.count == 2 && !self.tab.loading && self.all(ColumnTableView.self, in: self.window.contentView!).count == 1 }
+
+        // Direct folder favorite inside the current column root
+        let project = root.appendingPathComponent("project")
+        workspace.visit(project)
+        wait {
+            self.tab.url.path == project.path
+                && !self.tab.loading
+                && self.tab.items.contains { $0.name == "notes.txt" }
+                && self.all(ColumnTableView.self, in: self.window.contentView!).count == 1
+        }
+        XCTAssertEqual(tab.columnRoot?.path, project.path)
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [project.standardizedFileURL.path])
+        let tables = all(ColumnTableView.self, in: window.contentView!)
+        XCTAssertEqual(tables.count, 1, "First column should be the favorite folder itself, with no parent column")
+        XCTAssertEqual(tables.first?.numberOfRows, 2)
+
+        // Symlinked favorite pointing to a child of the current column root
+        tab.navigate(root)
+        wait { self.tab.url.path == self.root.path && !self.tab.loading }
+        workspace.visit(root.appendingPathComponent("shortcuts/My Project"))
+        wait {
+            self.tab.url.path == project.path
+                && !self.tab.loading
+                && self.all(ColumnTableView.self, in: self.window.contentView!).count == 1
+        }
+        XCTAssertEqual(tab.columnDirectories.map(\.path), [project.standardizedFileURL.path])
+        XCTAssertEqual(all(ColumnTableView.self, in: window.contentView!).count, 1)
+    }
     /// The same bug in Column View: the next column said the file couldn't be opened.
     func testLinkedFolderListsInTheNextColumn() throws {
         try start()

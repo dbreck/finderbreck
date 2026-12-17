@@ -326,7 +326,7 @@ private struct PathBar: View {
                     ForEach(trail) { crumb in
                         HStack(spacing: 1) {
                             button(crumb, isLast: crumb.id == last)
-                            if crumb.id != last { SiblingFolderChevron(directory: crumb.url) { workspace.activate(tab); tab.navigate($0) } }
+                            if crumb.id != last { SiblingFolderChevron(directory: crumb.url) { workspace.activate(tab); tab.navigate($0, keepingColumnRoot: true) } }
                         }
                         .id(crumb.id)
                     }
@@ -343,7 +343,7 @@ private struct PathBar: View {
         .onTapGesture(count: 2) { typing = true }
     }
     private func button(_ crumb: Crumb, isLast: Bool) -> some View {
-        Button { workspace.activate(tab); tab.navigate(crumb.url) } label: {
+        Button { workspace.activate(tab); tab.navigate(crumb.url, keepingColumnRoot: true) } label: {
             HStack(spacing: zoomed(4)) {
                 if let symbol = crumb.symbol { Image(systemName: symbol).font(.ui(10)) }
                 if let title = crumb.title { Text(title).font(.ui(11.5, weight: isLast ? .semibold : .medium)).lineLimit(1) }
