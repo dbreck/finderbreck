@@ -4,10 +4,10 @@ Updated 2026-12-18. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 
 ## Release, Signing & Infrastructure
 - **Public repo:** `https://github.com/dbreck/finderbreck` (`main` branch, clean history).
-- **Latest release:** **`v0.1.10`** (`build 11`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.10`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`).
+- **Latest release:** **`v0.1.11`** (`build 12`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.11`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`).
 - **Notarization setup:** Keychain profile `finderbreck` (Team `7DMXWUCLVN`). One-command release script: `./scripts/package-release.sh`. Keep the Mac unlocked while it runs: macOS hides the notarization login behind the lock screen. Account and backup details stay out of this public file.
 - **Marketing site:** Live at `https://finderbreck.app` and `https://www.finderbreck.app` (`web/`, deployed on Vercel). `/download` and `/download/zip` redirect to latest GitHub release DMG and ZIP.
-- **Automated tests:** **166 tests** (`swift test`; `InteractionCostProbe` and `WindowShots` skip unless their environment variables are set), covering core file operations, Copy Path formats (including Terminal), guarded deletes, batch rename, Find Files, image conversion, Favorites groups and icon/emoji editor catalog, List View grouped section pluralization, inline folder expansion, extended columns/sorting, dual-pane safe-area layout and toolbar menu state, update checker, viewport fill geometry, Column View + Inspector hit-testing, and everyday use driven through the real window (linked folders, favorites column rooting, rename, undo, open, zoom, Show in Finder).
+- **Automated tests:** **167 tests** (`swift test`; `InteractionCostProbe` and `WindowShots` skip unless their environment variables are set), covering core file operations, Copy Path formats (including Terminal), guarded deletes, batch rename, Find Files, image conversion, Favorites groups and icon/emoji editor catalog, List View grouped section pluralization, inline folder expansion, extended columns/sorting, dual-pane safe-area layout and toolbar menu state, update checker, viewport fill geometry, Column View + Inspector hit-testing, and everyday use driven through the real window (linked folders, favorites column rooting, rename, undo, open, zoom, Show in Finder).
 
 ## Implemented Capabilities
 - **Navigation, Layout & Tactile Craft:**
@@ -38,7 +38,7 @@ Updated 2026-12-18. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **Keep `handlesExternalEvents(preferring:allowing:)` on the window content:** without it, every "Show in Finder" and every folder opened by another app leaves an extra window behind.
 - **Stamp releases with the current SDK:** `swift build --arch arm64 --arch x86_64` stamps SDK 14.0, and macOS then runs the app in compatibility mode with the old look and a blank second window for folders sent by other apps (v0.1.6 and earlier). `package-release.sh` builds one architecture at a time and stops if the stamp is wrong. Check the packaged app, not only the local build.
 - **Set `labeledContentStyle` on rows only:** checkboxes are drawn with it too, and their labels end up under the box.
-- **Never rename or remove toolbar item IDs:** it discards saved toolbar layouts.
+- **Never rename or remove toolbar item IDs, and never attach a dynamic `.id(...)` inside a customizable `ToolbarItem`:** renaming/removing discards saved toolbar layouts, and changing `.id(...)` inside `.toolbar(id:)` forces `AppKitToolbarStrategy.applyItemCustomizations` to re-run, which traps (`SIGTRAP`) on macOS when the user's saved toolbar contains extra `.defaultCustomization(.hidden)` items.
 - **Keep per-item work out of view updates:** selecting a file in a 4,198-item folder once took 1.4 s of main-thread time. Measure with `FINDERBRECK_PERF_DIR=<folder> swift test -c release -Xswiftc -enable-testing --filter InteractionCostProbe`.
 
 ## Open Items / Next Steps
