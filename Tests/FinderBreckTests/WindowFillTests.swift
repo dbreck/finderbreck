@@ -156,4 +156,70 @@ final class WindowFillTests: XCTestCase {
         XCTAssertEqual(itemState("Side by Side"), .on)
         XCTAssertEqual(itemState("Stacked"), .off)
     }
+
+    @MainActor
+    func testDualPaneToggleSurvivesCustomizedToolbarWithExtraOptionalItems() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fb-custom-tb-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let toolbarKey = "NSToolbar Configuration finderbreck-main-toolbar"
+        let priorConfig = UserDefaults.standard.object(forKey: toolbarKey)
+        let customIdentifiers = [
+            "back", "forward", "view", "dual-pane", "file-actions", "new-folder",
+            "copy-path", "quick-look", "trash-delete", "queue", "find", "terminal-shelf",
+            "tab-sets", "tools", "inspector", "convert-image", "size-browser", "compare"
+        ]
+        UserDefaults.standard.set([
+            "TB Default Item Identifiers": [
+                "back", "forward", "view", "dual-pane", "new-folder", "copy-path",
+                "quick-look", "trash-delete", "file-actions", "find", "terminal-shelf",
+                "tab-sets", "compare", "tools", "inspector", "convert-image"
+            ],
+            "TB Display Mode": 1,
+            "TB Icon Size Mode": 1,
+            "TB Is Shown": 1,
+            "TB Item Identifiers": customIdentifiers,
+            "TB Size Mode": 1
+        ], forKey: toolbarKey)
+        defer {
+            if let priorConfig {
+                UserDefaults.standard.set(priorConfig, forKey: toolbarKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: toolbarKey)
+            }
+        }
+
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.accessory)
+        let prefs = UserDefaults(suiteName: NSTemporaryDirectory() + "CustomTB.\(UUID())")!
+        let ws = Workspace(preferences: prefs, startPath: root)
+        ws.dual = true
+        ws.stackedPanes = false
+
+        let win = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 1200, height: 720),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        win.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: BrowserWindow(workspace: ws).preferredColorScheme(.dark))
+        host.sceneBridgingOptions = [.all]
+        win.contentView = host
+        ws.window = win
+        win.orderFrontRegardless()
+        defer { win.close() }
+
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+        ws.stackedPanes = true
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        ws.dual = false
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        ws.dual = true
+        ws.stackedPanes = false
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+
+        XCTAssertNotNil(win.toolbar?.items.first(where: { $0.itemIdentifier.rawValue == "dual-pane" }))
+    }
 }

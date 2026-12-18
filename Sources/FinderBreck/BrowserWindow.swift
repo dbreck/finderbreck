@@ -149,23 +149,21 @@ struct BrowserWindow: View {
 
     @ToolbarContentBuilder private var actionToolbar: some CustomizableToolbarContent {
         ToolbarItem(id: "dual-pane") {
-            let dual = workspace.dual, stacked = workspace.stackedPanes
             Menu {
                 Toggle("Two Panes", isOn: $workspace.dual)
                 Section("Arrange") {
                     Toggle("Side by Side", isOn: Binding(
-                        get: { !stacked },
+                        get: { !workspace.stackedPanes },
                         set: { _ in workspace.stackedPanes = false }
                     ))
                     Toggle("Stacked", isOn: Binding(
-                        get: { stacked },
+                        get: { workspace.stackedPanes },
                         set: { _ in workspace.stackedPanes = true }
                     ))
                 }
             } label: {
-                Label("Dual Pane", systemImage: stacked ? "rectangle.split.1x2" : "rectangle.split.2x1")
+                Label("Dual Pane", systemImage: workspace.stackedPanes ? "rectangle.split.1x2" : "rectangle.split.2x1")
             } primaryAction: { workspace.dual.toggle() }
-            .id("\(dual)-\(stacked)")
             .help("Show one or two panes (⇧⌘D)")
         }
         ToolbarItem(id: "new-folder") {
