@@ -186,9 +186,11 @@ struct Thumbnail: @unchecked Sendable {
         return average < 0.32 ? .dark : average > 0.78 ? .light : .mixed
     }
 
-    // MARK: Picture sizes
+    // MARK: On-demand column metadata
 
     private let sizes = NSCache<NSString, NSString>()
+    private let columnValues = NSCache<NSString, NSString>()
+
     /// "1920 × 1080", or nil while it loads. Empty when the file has no pixel size.
     func dimensions(of item: BrowserItem, request: inout Request?, ready: @escaping @MainActor (String) -> Void) -> String? {
         request?.cancel(); request = nil
@@ -204,6 +206,41 @@ struct Thumbnail: @unchecked Sendable {
             let label = size.map { "\(Int($0.width.rounded())) × \(Int($0.height.rounded()))" } ?? ""
             sizes.setObject(label as NSString, forKey: key)
             ready(label)
+        }
+        request = next
+        return nil
+    }
+
+    /// Loads expensive column metadata off the main thread, caching per `(column, path, mtime, size)`.
+    func columnValue(for column: ListColumnID, of item: BrowserItem, request: inout Request?, ready: @escaping @MainActor (String) -> Void) -> String? {
+        if column == .dimensions { return dimensions(of: item, request: &request, ready: ready) }
+        request?.cancel(); request = nil
+        let key = "\(column.rawValue)|\(item.url.path)|\(item.modified.timeIntervalSince1970)|\(item.size)" as NSString
+        if let known = columnValues.object(forKey: key) { return known as String }
+        let next = Request(), gate = gate
+        next.task = Task {
+            guard await gate.enter() else { return }
+            let computed: String = Task.isCancelled ? "" : await Task.detached(priority: .utility) {
+                switch column {
+                case .application: return BrowserItemMetadata.defaultApplication(for: item)
+                case .comments: return BrowserItemMetadata.finderComment(for: item)
+                case .rating: return BrowserItemMetadata.ratingLabel(for: item)
+                case .version: return BrowserItemMetadata.versionString(for: item)
+                case .info:
+                    let quick = BrowserItemMetadata.infoSummary(for: item)
+                    if !quick.isEmpty { return quick }
+                    if !item.directory, !item.brokenLink, FileFacts.videoExtensions.contains(item.ext) || item.ext == "svg",
+                       let size = await FileFacts.pixelSize(of: item.url) {
+                        return "\(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
+                    }
+                    return ""
+                default: return ""
+                }
+            }.value
+            await gate.leave()
+            guard !Task.isCancelled else { return }
+            columnValues.setObject(computed as NSString, forKey: key)
+            ready(computed)
         }
         request = next
         return nil

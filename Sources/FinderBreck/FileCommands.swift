@@ -217,7 +217,7 @@ struct FileTemplate {
         menu.add("Add to Favorites…", symbol: "star") { workspace.pinToFavorites(folder) }
         menu.addDivider()
         menu.addMenu("Sort By", symbol: "arrow.up.arrow.down") { sorts in
-            for sort in BrowserSort.allCases { sorts.add(sort.rawValue, checked: tab.sort == sort) { activate(); tab.sort = sort } }
+            for sort in BrowserSort.alphabetical { sorts.add(sort.menuTitle, checked: tab.sort == sort) { activate(); tab.sort = sort } }
             sorts.addDivider()
             sorts.add("Ascending", checked: tab.ascending) { activate(); tab.ascending = true }
             sorts.add("Descending", checked: !tab.ascending) { activate(); tab.ascending = false }

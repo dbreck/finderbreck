@@ -10,6 +10,8 @@ struct BrowserWindow: View {
     @AppStorage("layout.rightModuleWidth") private var rightModuleWidth: Double = 310
     @AppStorage("layout.topModuleHeight") private var topModuleHeight: Double = 220
     @AppStorage("layout.bottomModuleHeight") private var bottomModuleHeight: Double = 240
+    @AppStorage("layout.dualHorizontalRatio") private var dualHorizontalRatio: Double = 0.5
+    @AppStorage("layout.dualVerticalRatio") private var dualVerticalRatio: Double = 0.5
 
     var body: some View {
         let folder = workspace.active.tab.url
@@ -75,7 +77,15 @@ struct BrowserWindow: View {
                         PaneSplitter(axis: .vertical, value: scaled($topModuleHeight), range: dragRange(range), invertDelta: false)
                     }
                     if workspace.dual {
-                        if workspace.stackedPanes { VSplitView { bothPanes } } else { HSplitView { bothPanes } }
+                        DualPaneSplit(
+                            stacked: workspace.stackedPanes,
+                            ratio: workspace.stackedPanes ? $dualVerticalRatio : $dualHorizontalRatio
+                        ) {
+                            PaneView(workspace: workspace, pane: workspace.left, isRight: false)
+                        } second: {
+                            PaneView(workspace: workspace, pane: workspace.right, isRight: true)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         PaneView(workspace: workspace, pane: workspace.left, isRight: false).frame(minHeight: 180)
                     }
@@ -98,10 +108,6 @@ struct BrowserWindow: View {
                 content(of: right, at: .right).frame(width: size(rightModuleWidth, in: 240...540))
             }
         }
-    }
-    @ViewBuilder private var bothPanes: some View {
-        PaneView(workspace: workspace, pane: workspace.left, isRight: false).frame(minHeight: 180)
-        PaneView(workspace: workspace, pane: workspace.right, isRight: true).frame(minHeight: 180)
     }
     private func content(of modules: [BrowserModule], at edge: DockEdge) -> some View {
         let arrangement = edge.side ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
@@ -143,16 +149,23 @@ struct BrowserWindow: View {
 
     @ToolbarContentBuilder private var actionToolbar: some CustomizableToolbarContent {
         ToolbarItem(id: "dual-pane") {
+            let dual = workspace.dual, stacked = workspace.stackedPanes
             Menu {
                 Toggle("Two Panes", isOn: $workspace.dual)
-                Divider()
-                Picker("Arrange", selection: $workspace.stackedPanes) {
-                    Text("Side by Side").tag(false)
-                    Text("Stacked").tag(true)
-                }.pickerStyle(.inline)
+                Section("Arrange") {
+                    Toggle("Side by Side", isOn: Binding(
+                        get: { !stacked },
+                        set: { _ in workspace.stackedPanes = false }
+                    ))
+                    Toggle("Stacked", isOn: Binding(
+                        get: { stacked },
+                        set: { _ in workspace.stackedPanes = true }
+                    ))
+                }
             } label: {
-                Label("Dual Pane", systemImage: workspace.stackedPanes ? "rectangle.split.1x2" : "rectangle.split.2x1")
+                Label("Dual Pane", systemImage: stacked ? "rectangle.split.1x2" : "rectangle.split.2x1")
             } primaryAction: { workspace.dual.toggle() }
+            .id("\(dual)-\(stacked)")
             .help("Show one or two panes (⇧⌘D)")
         }
         ToolbarItem(id: "new-folder") {
@@ -472,6 +485,57 @@ private struct InspectorModuleHost: View {
     }
 }
 
+/// Deterministic proportional dual-pane container that stays strictly within the window's safe area
+/// (avoiding AppKit NSSplitView's habit of tucking panes under the unified macOS toolbar).
+private struct DualPaneSplit<First: View, Second: View>: View {
+    let stacked: Bool
+    @Binding var ratio: Double
+    @ViewBuilder let first: () -> First
+    @ViewBuilder let second: () -> Second
+
+    private let dividerThickness: CGFloat = 6
+
+    var body: some View {
+        GeometryReader { geo in
+            let total = stacked ? geo.size.height : geo.size.width
+            let usable = max(0, total - dividerThickness)
+            let minPane: CGFloat = stacked ? 160 : 200
+            let minRatio = usable > 0 ? min(0.45, Double(minPane / usable)) : 0.5
+            let clamped = min(1 - minRatio, max(minRatio, ratio))
+            let firstSize = floor(usable * clamped)
+            let secondSize = max(0, usable - firstSize)
+
+            let divider = PaneSplitter(
+                axis: stacked ? .vertical : .horizontal,
+                value: Binding(
+                    get: { Double(firstSize) },
+                    set: { newSize in
+                        guard usable > 0 else { return }
+                        ratio = min(1 - minRatio, max(minRatio, newSize / Double(usable)))
+                    }
+                ),
+                range: Double(usable * minRatio) ... Double(usable * (1 - minRatio)),
+                invertDelta: false,
+                onDoubleClick: { ratio = 0.5 }
+            )
+
+            if stacked {
+                VStack(spacing: 0) {
+                    first().frame(width: geo.size.width, height: firstSize).clipped()
+                    divider
+                    second().frame(width: geo.size.width, height: secondSize).clipped()
+                }
+            } else {
+                HStack(spacing: 0) {
+                    first().frame(width: firstSize, height: geo.size.height).clipped()
+                    divider
+                    second().frame(width: secondSize, height: geo.size.height).clipped()
+                }
+            }
+        }
+    }
+}
+
 /// Deterministic draggable divider that avoids AppKit NSSplitView dynamic-child corruption.
 private struct PaneSplitter: View {
     enum Axis { case horizontal, vertical }
@@ -479,6 +543,7 @@ private struct PaneSplitter: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let invertDelta: Bool
+    var onDoubleClick: (() -> Void)? = nil
     @State private var dragStart: Double?
     @State private var hovering = false
 
@@ -495,6 +560,7 @@ private struct PaneSplitter: View {
                 hovering = inside
                 if inside { (axis == .horizontal ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
             }
+            .onTapGesture(count: 2) { onDoubleClick?() }
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { drag in

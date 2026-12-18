@@ -55,36 +55,97 @@ enum ListColumnID: String, CaseIterable, Codable, Identifiable {
     case modified = "Modified"
     case created = "Created"
     case added = "Date Added"
+    case lastOpened = "Date Last Opened"
     case kind = "Kind"
     case dimensions = "Dimensions"
     case ext = "Extension"
     case tags = "Tags"
     case permissions = "Permissions"
+    case application = "Application"
+    case comments = "Comments"
+    case group = "Group"
+    case info = "Info"
+    case label = "Label"
+    case owner = "Owner"
+    case parent = "Parent"
+    case path = "Path"
+    case rating = "Rating"
+    case version = "Version"
 
     var id: String { rawValue }
     static let defaults: [ListColumnID] = [.size, .modified, .kind]
+
+    /// Path Finder–style display name for menus and View Options.
+    var menuTitle: String {
+        switch self {
+        case .permissions: return "Access"
+        case .modified: return "Date Modified"
+        case .created: return "Date Created"
+        default: return rawValue
+        }
+    }
+
+    /// Concise title drawn in the table column header.
+    var headerTitle: String {
+        switch self {
+        case .permissions: return "Access"
+        case .lastOpened: return "Last Opened"
+        default: return rawValue
+        }
+    }
+
+    /// Columns that load metadata lazily off the main thread so big folders stay fast.
+    var isAsync: Bool {
+        switch self {
+        case .dimensions, .info, .comments, .rating, .version, .application: return true
+        default: return false
+        }
+    }
+
+    static let alphabetical: [ListColumnID] = allCases.sorted { $0.menuTitle.localizedCaseInsensitiveCompare($1.menuTitle) == .orderedAscending }
+
     /// Text as wide as this column usually needs, so the default width follows the font and zoom.
     var sample: String {
         switch self {
         case .size: return "888.88 MB"
-        case .modified, .created, .added: return "Sep 28, 2028 at 10:08 AM"
+        case .modified, .created, .added, .lastOpened: return "Sep 28, 2028 at 10:08 AM"
         case .kind: return "Microsoft Excel Document"
         case .dimensions: return "8888 × 8888"
         case .ext: return ".markdown"
         case .tags: return "Work, Important"
-        case .permissions: return "0755 rwxr"
+        case .permissions: return "rwxr-xr-x"
+        case .application: return "Visual Studio Code"
+        case .comments: return "Client deliverable notes"
+        case .group: return "wheelstaff"
+        case .info: return "1920 × 1080"
+        case .label: return "Orange"
+        case .owner: return "administrator"
+        case .parent: return "Documents"
+        case .path: return "~/Documents/Projects/Client"
+        case .rating: return "★★★★★"
+        case .version: return "12.4.1"
         }
     }
     /// The least that can still be read. A narrow pane shrinks columns to this and no further.
     var shortest: String {
         switch self {
         case .size: return "888.8 MB"
-        case .modified, .created, .added: return "12/28/28"
+        case .modified, .created, .added, .lastOpened: return "12/28/28"
         case .kind: return "Document"
         case .dimensions: return "8888 × 8888"
         case .ext: return ".html"
         case .tags: return "Work"
-        case .permissions: return "0755"
+        case .permissions: return "rwxr-xr-x"
+        case .application: return "Preview"
+        case .comments: return "Comment"
+        case .group: return "staff"
+        case .info: return "12 items"
+        case .label: return "Blue"
+        case .owner: return "user"
+        case .parent: return "Folder"
+        case .path: return "~/Folder"
+        case .rating: return "★★★★★"
+        case .version: return "1.0"
         }
     }
     var sort: BrowserSort? {
@@ -93,9 +154,22 @@ enum ListColumnID: String, CaseIterable, Codable, Identifiable {
         case .modified: return .modified
         case .created: return .created
         case .added: return .added
+        case .lastOpened: return .lastOpened
         case .kind: return .kind
         case .ext: return .ext
-        case .dimensions, .tags, .permissions: return nil
+        case .permissions: return .access
+        case .application: return .application
+        case .comments: return .comments
+        case .group: return .group
+        case .info: return .info
+        case .label: return .label
+        case .owner: return .owner
+        case .parent: return .parent
+        case .path: return .path
+        case .rating: return .rating
+        case .tags: return .tags
+        case .version: return .version
+        case .dimensions: return nil
         }
     }
 }

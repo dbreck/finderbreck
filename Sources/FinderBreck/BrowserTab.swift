@@ -62,10 +62,135 @@ struct FolderArrangement: Codable, Equatable, Sendable {
 
     @ObservationIgnored private var arranged: [BrowserItem] = []
     @ObservationIgnored private var positions: [URL: Int]?
-    private func arrange() { arranged = order.sorted(items); applyFilter() }
+
+    // MARK: List View expanded folders
+    /// Folders currently twirled open in List View.
+    private(set) var expandedFolders: Set<URL> = []
+    /// Sorted, filtered children of each expanded folder.
+    private(set) var expandedChildren: [URL: [BrowserItem]] = [:]
+    /// Expanded folders currently loading their contents off the main thread.
+    private(set) var loadingExpanded: Set<URL> = []
+    /// Bumped whenever expanded folders or their children change so List View updates deterministically.
+    private(set) var expansionRevision = 0
+    @ObservationIgnored private var rawExpandedItems: [URL: [BrowserItem]] = [:]
+    @ObservationIgnored private var expandedGenerations: [URL: Int] = [:]
+
+    func toggleExpand(_ folder: URL, recursive: Bool = false) {
+        if expandedFolders.contains(folder) {
+            collapse(folder, recursive: recursive)
+        } else {
+            expand(folder, recursive: recursive)
+        }
+    }
+
+    func expand(_ folder: URL, recursive: Bool = false) {
+        guard !expandedFolders.contains(folder) else { return }
+        expandedFolders.insert(folder)
+        expansionRevision += 1
+        loadExpanded(folder, recursive: recursive)
+    }
+
+    func collapse(_ folder: URL, recursive: Bool = false) {
+        guard expandedFolders.contains(folder) else { return }
+        let prefix = folder.path == "/" ? "/" : folder.path + "/"
+        expandedFolders.remove(folder)
+        loadingExpanded.remove(folder)
+        if recursive {
+            for url in expandedFolders where url.path.hasPrefix(prefix) {
+                expandedFolders.remove(url)
+                loadingExpanded.remove(url)
+            }
+        }
+        // Drop selection on any items hidden inside the collapsed subtree so Delete/Copy never hits hidden rows.
+        let pruned = selection.filter { !$0.path.hasPrefix(prefix) }
+        if pruned != selection { selection = pruned }
+        expansionRevision += 1
+    }
+
+    private func clearExpandedFolders() {
+        guard !expandedFolders.isEmpty || !rawExpandedItems.isEmpty || !loadingExpanded.isEmpty else { return }
+        expandedFolders = []
+        expandedChildren = [:]
+        loadingExpanded = []
+        rawExpandedItems = [:]
+        expandedGenerations = [:]
+        expansionRevision += 1
+    }
+
+    private func loadExpanded(_ folder: URL, recursive: Bool = false) {
+        let token = (expandedGenerations[folder] ?? 0) + 1
+        expandedGenerations[folder] = token
+        loadingExpanded.insert(folder)
+        expansionRevision += 1
+        let hidden = showHidden, order = order
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<FolderContents, Error> in
+                Result { try FolderLoader.contents(of: folder, includeHidden: hidden, order: order) }
+            }.value
+            guard let self, expandedGenerations[folder] == token, expandedFolders.contains(folder) else { return }
+            loadingExpanded.remove(folder)
+            switch result {
+            case .success(let contents):
+                rawExpandedItems[folder] = contents.items
+                rebuildExpandedChildren()
+                if recursive {
+                    // Option-click expands immediate subfolders as well (capped for safety on huge trees).
+                    for child in contents.items where child.browsable {
+                        if expandedFolders.count >= 40 { break }
+                        if !expandedFolders.contains(child.url) { expand(child.url, recursive: false) }
+                    }
+                }
+            case .failure:
+                expandedFolders.remove(folder)
+                rawExpandedItems[folder] = nil
+                expandedChildren[folder] = nil
+                expansionRevision += 1
+            }
+        }
+    }
+
+    private func reloadExpandedFolders() {
+        for folder in expandedFolders {
+            loadExpanded(folder, recursive: false)
+        }
+    }
+
+    private func rebuildExpandedChildren() {
+        guard !rawExpandedItems.isEmpty || !expandedChildren.isEmpty else { return }
+        let order = order
+        let nameFilter = filter.isEmpty ? nil : NameFilter(filter)
+        var next: [URL: [BrowserItem]] = [:]
+        for (folder, raw) in rawExpandedItems where expandedFolders.contains(folder) {
+            let sorted = order.sorted(raw)
+            next[folder] = nameFilter.map { sorted.filter($0.matches) } ?? sorted
+        }
+        expandedChildren = next
+        expansionRevision += 1
+        updateSelected()
+    }
+
+    /// All currently visible items in display order, including expanded folder children in List View.
+    private var allVisibleItems: [BrowserItem] {
+        guard viewMode == .list, !expandedFolders.isEmpty else { return visible }
+        return BrowserListRow.make(
+            visible,
+            grouped: groupListByKind,
+            foldersFirst: foldersFirst,
+            expanded: expandedFolders,
+            children: expandedChildren,
+            loading: loadingExpanded
+        ).compactMap(\.item)
+    }
+
+    private func arrange() {
+        arranged = order.sorted(items)
+        applyFilter()
+        if !rawExpandedItems.isEmpty { rebuildExpandedChildren() }
+    }
     private func applyFilter() {
         positions = nil
         visible = filter.isEmpty ? arranged : arranged.filter(NameFilter(filter).matches)
+        if !rawExpandedItems.isEmpty { rebuildExpandedChildren() }
         updateSelected()
     }
     private func updateSelected() {
@@ -73,6 +198,9 @@ struct FolderArrangement: Codable, Equatable, Sendable {
         if !selection.isEmpty {
             if viewMode == .columns && !columnSelection.isEmpty {
                 next = columnSelection.filter { selection.contains($0.url) }
+            } else if viewMode == .list && !expandedFolders.isEmpty {
+                let flattened = allVisibleItems
+                next = flattened.filter { selection.contains($0.url) }
             } else {
                 if positions == nil { positions = Dictionary(visible.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first }) }
                 next = selection.compactMap { positions?[$0] }.sorted().map { visible[$0] }
@@ -245,7 +373,7 @@ struct FolderArrangement: Codable, Equatable, Sendable {
             lastSelection[url.path] = Set(selection.map(\.path))
         }
         let entering = destination.path != url.path
-        if entering { url = destination }
+        if entering { url = destination; clearExpandedFolders() }
         columnSelection = []; selection = []; filter = ""; focusedColumn = nil
         pendingSelection = names; renameRequest = nil; siblings = []
         if entering { adoptFolderView() }
@@ -291,7 +419,7 @@ struct FolderArrangement: Codable, Equatable, Sendable {
     /// Selects files that may not be listed yet, such as ones an operation is about to create.
     func select(paths: Set<String>, renaming: Bool = false) {
         if renaming { renameRequest = paths.first }
-        let present = visible.filter { paths.contains($0.url.path) }
+        let present = allVisibleItems.filter { paths.contains($0.url.path) }
         guard present.count < paths.count else { choose(present); return }
         pendingSelection = paths
     }
@@ -358,6 +486,7 @@ struct FolderArrangement: Codable, Equatable, Sendable {
             if entering { items = [] }
             slow = true
         }
+        if !entering && !expandedFolders.isEmpty { reloadExpandedFolders() }
         Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) { () -> Result<(FolderContents, changed: Bool), Error> in
                 Result {
@@ -382,11 +511,15 @@ struct FolderArrangement: Codable, Equatable, Sendable {
                 items = contents.items
                 reloadRevision += 1
                 if !selection.isEmpty && (viewMode != .columns || columnSelection.isEmpty) {
-                    selection.formIntersection(Set(contents.items.map(\.url)))
+                    var valid = Set(contents.items.map(\.url))
+                    for (folder, kids) in expandedChildren where expandedFolders.contains(folder) {
+                        valid.formUnion(kids.map(\.url))
+                    }
+                    selection.formIntersection(valid)
                 }
             }
             if !wanted.isEmpty {
-                let found = visible.filter { wanted.contains($0.url.path) }
+                let found = allVisibleItems.filter { wanted.contains($0.url.path) }
                 if found.isEmpty { pendingSelection = wanted } else { choose(found) }
             }
         case .failure(let error):

@@ -32,7 +32,7 @@ struct PaneView: View {
             PaneContents(workspace: workspace, tab: tab, active: active)
             PaneFooter(workspace: workspace, tab: tab, active: active)
         }
-        .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 180, maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         // Coarse steps, so dragging the window's edge doesn't redraw the pane for every pixel.
         .onGeometryChange(for: CGFloat.self) { ($0.size.width / 20).rounded(.down) * 20 } action: { width = $0 }
@@ -576,7 +576,7 @@ struct ArrangementMenu: View {
         Binding(get: { tab[keyPath: path] }, set: { workspace.activate(tab); tab[keyPath: path] = $0 })
     }
     var body: some View {
-        Picker("Sort By", selection: choice(\.sort)) { ForEach(BrowserSort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.inline)
+        Picker("Sort By", selection: choice(\.sort)) { ForEach(BrowserSort.alphabetical, id: \.self) { Text($0.menuTitle).tag($0) } }.pickerStyle(.inline)
         Picker("Order", selection: choice(\.ascending)) { Text("Ascending").tag(true); Text("Descending").tag(false) }.pickerStyle(.inline)
         Divider()
         Toggle("Folders First", isOn: choice(\.foldersFirst))
@@ -585,8 +585,8 @@ struct ArrangementMenu: View {
         if tab.viewMode == .list {
             Menu("List Columns") {
                 let options = ViewOptions.shared
-                ForEach(ListColumnID.allCases) { column in
-                    Toggle(column.rawValue, isOn: Binding(get: { options.listColumns.contains(column) }, set: { _ in options.toggleListColumn(column) }))
+                ForEach(ListColumnID.alphabetical) { column in
+                    Toggle(column.menuTitle, isOn: Binding(get: { options.listColumns.contains(column) }, set: { _ in options.toggleListColumn(column) }))
                 }
                 Divider()
                 Button("Reset Columns") { options.resetListColumns() }
@@ -614,7 +614,8 @@ struct PaneContents: View {
                 ColumnBrowserView(workspace: workspace, tab: tab, active: active).id(tab.id)
             case .list:
                 FileRows(items: tab.visible, selection: tab.selection, look: FileLook(options.list, git: tab.git), commands: commands, requests: requests,
-                    order: tab.order, grouped: tab.groupListByKind, columns: options.listColumns)
+                    order: tab.order, grouped: tab.groupListByKind, columns: options.listColumns,
+                    expanded: tab.expandedFolders, expandedChildren: tab.expandedChildren, loadingExpanded: tab.loadingExpanded, expansionRevision: tab.expansionRevision)
             case .icons:
                 FileGrid(items: tab.visible, selection: tab.selection, look: FileLook(options.grid, git: tab.git), commands: commands, requests: requests)
             }

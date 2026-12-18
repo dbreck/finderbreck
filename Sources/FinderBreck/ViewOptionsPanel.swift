@@ -144,8 +144,8 @@ struct ColumnOptions: View {
     var body: some View {
         let options = ViewOptions.shared
         LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 6) {
-            ForEach(ListColumnID.allCases) { column in
-                Toggle(column.rawValue, isOn: Binding(get: { options.listColumns.contains(column) }, set: { _ in options.toggleListColumn(column) }))
+            ForEach(ListColumnID.alphabetical) { column in
+                Toggle(column.menuTitle, isOn: Binding(get: { options.listColumns.contains(column) }, set: { _ in options.toggleListColumn(column) }))
             }
         }
         if options.listColumns != ListColumnID.defaults || !options.listColumnWidths.isEmpty { Button("Reset Columns") { options.resetListColumns() }.controlSize(.small) }

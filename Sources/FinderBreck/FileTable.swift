@@ -13,6 +13,11 @@ struct FileRows: NSViewRepresentable {
     var grouped = false
     /// List View's columns after Name. Nil for one column of Column View.
     var columns: [ListColumnID]?
+    /// List View expanded folder state.
+    var expanded: Set<URL> = []
+    var expandedChildren: [URL: [BrowserItem]] = [:]
+    var loadingExpanded: Set<URL> = []
+    var expansionRevision = 0
 
     func makeCoordinator() -> FileTableController { FileTableController(self) }
     func makeNSView(context: Context) -> FileScrollView { context.coordinator.makeView() }
@@ -75,15 +80,27 @@ final class FileScrollView: NSScrollView {
         let previous = parent
         parent = next; commands = next.commands
         // A reload would throw away the name being typed. `finishRename` catches up.
-        guard let table, !isRenaming else { if previous.items != next.items || previous.grouped != next.grouped { behind = true }; return }
+        let expansionChanged = listView && (previous.expansionRevision != next.expansionRevision || previous.expanded != next.expanded)
+        guard let table, !isRenaming else { if previous.items != next.items || previous.grouped != next.grouped || expansionChanged { behind = true }; return }
         updating = true
         let restyled = look != next.look
-        let refilled = rows.isEmpty && !next.items.isEmpty || previous.items != next.items || previous.grouped != next.grouped || behind
+        let refilled = rows.isEmpty && !next.items.isEmpty || previous.items != next.items || previous.grouped != next.grouped || expansionChanged || behind
             || (next.grouped && previous.order.foldersFirst != next.order.foldersFirst)
         if folder != next.commands.folder.path { folder = next.commands.folder.path; scrollToTop = true }
         if restyled { look = next.look; restyle(table) }
         if let wanted = next.columns, restyled || columns != wanted { columns = wanted; arrange(wanted, in: table) }
-        if refilled { rows = BrowserListRow.make(next.items, grouped: next.grouped, foldersFirst: next.order.foldersFirst); positions = nil; forgetTypedNames() }
+        if refilled {
+            rows = BrowserListRow.make(
+                next.items,
+                grouped: next.grouped,
+                foldersFirst: next.order.foldersFirst,
+                expanded: listView ? next.expanded : [],
+                children: listView ? next.expandedChildren : [:],
+                loading: listView ? next.loadingExpanded : []
+            )
+            positions = nil
+            forgetTypedNames()
+        }
         behind = false
         if refilled || restyled {
             // Stripes only behind files, not behind "This folder is empty".
@@ -146,8 +163,11 @@ final class FileScrollView: NSScrollView {
             let place = NSUserInterfaceItemIdentifier(id.rawValue)
             if table.column(withIdentifier: place) < 0 {
                 let column = NSTableColumn(identifier: place)
-                column.title = id.rawValue; column.minWidth = 40; column.maxWidth = 900
-                if let sort = id.sort { column.sortDescriptorPrototype = NSSortDescriptor(key: sort.rawValue, ascending: sort == .name || sort == .kind || sort == .ext) }
+                column.title = id.headerTitle; column.minWidth = 40; column.maxWidth = 900
+                if let sort = id.sort {
+                    let defaultAscending = ![BrowserSort.size, .modified, .created, .added, .lastOpened, .rating].contains(sort)
+                    column.sortDescriptorPrototype = NSSortDescriptor(key: sort.rawValue, ascending: defaultAscending)
+                }
                 styleHeader(of: column)
                 table.addTableColumn(column)
             }
@@ -204,7 +224,8 @@ final class FileScrollView: NSScrollView {
         for row in rows.prefix(2000) {
             guard let item = row.item else { continue }
             let text = details.map { label(for: $0, item, date: .full) } ?? item.name
-            widest = max(widest, (text as NSString).size(withAttributes: [.font: details == nil ? look.metrics.font : look.metrics.detailFont]).width)
+            let extraIndent: CGFloat = details == nil && listView ? CGFloat(row.depth) * ceil(18 * look.zoom) + ceil(16 * look.zoom) : 0
+            widest = max(widest, (text as NSString).size(withAttributes: [.font: details == nil ? look.metrics.font : look.metrics.detailFont]).width + extraIndent)
         }
         return ceil(widest) + (details == nil ? look.metrics.icon + 60 * look.zoom : 14)
     }
@@ -227,29 +248,52 @@ final class FileScrollView: NSScrollView {
     // MARK: Cells
 
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        guard let look else { return 24 }
+        if rows.indices.contains(row), rows[row].group != nil {
+            return ceil(30 * max(1, look.zoom))
+        }
+        return look.metrics.height
+    }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        if rows.indices.contains(row), rows[row].group != nil {
+            let view = tableView.makeView(withIdentifier: GroupRowView.id, owner: nil) as? GroupRowView ?? GroupRowView()
+            view.identifier = GroupRowView.id
+            return view
+        }
         let view = tableView.makeView(withIdentifier: FileRowView.id, owner: nil) as? FileRowView ?? FileRowView()
         view.identifier = FileRowView.id
         return view
     }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard rows.indices.contains(row), let look else { return nil }
-        guard let item = rows[row].item else {
+        if let group = rows[row].group {
             guard tableColumn == nil || tableColumn?.identifier == Self.nameID else { return nil }
-            let cell = tableView.makeView(withIdentifier: TextCell.headingID, owner: nil) as? TextCell ?? TextCell(TextCell.headingID)
-            cell.show(rows[row].heading ?? "", font: ViewOptions.shared.nsFont(11, weight: .semibold))
+            let cell = tableView.makeView(withIdentifier: GroupHeadingCell.id, owner: nil) as? GroupHeadingCell ?? GroupHeadingCell()
+            cell.show(group, accent: look.accent, zoom: look.zoom)
             return cell
         }
+        let listRow = rows[row]
+        guard let item = listRow.item else { return nil }
         guard let column = tableColumn else { return nil }
         if column.identifier == Self.nameID {
             let cell = tableView.makeView(withIdentifier: NameCell.id, owner: nil) as? NameCell ?? NameCell()
-            cell.show(item, named: typedNames[item.url], look: look, chevron: !listView && item.browsable)
+            let disclosure: NameCell.DisclosureState = !listView
+                ? .none
+                : !item.browsable
+                    ? .hiddenGutter
+                    : listRow.isLoadingChildren ? .loading : (listRow.isExpanded ? .expanded : .collapsed)
+            cell.show(item, named: typedNames[item.url], look: look, chevron: !listView && item.browsable, depth: listView ? listRow.depth : 0, disclosure: disclosure)
             return cell
         }
         guard let id = ListColumnID(rawValue: column.identifier.rawValue) else { return nil }
         let cell = tableView.makeView(withIdentifier: TextCell.id, owner: nil) as? TextCell ?? TextCell(TextCell.id)
-        if id == .dimensions { cell.showDimensions(of: item, font: look.metrics.detailFont) }
-        else { cell.show(label(for: id, item, date: [.modified, .created, .added].contains(id) ? dateStyle(column) : .full), font: look.metrics.detailFont, trailing: Self.trailing(column)) }
+        if id.isAsync {
+            cell.showAsync(column: id, of: item, font: look.metrics.detailFont, trailing: Self.trailing(column))
+        } else {
+            let isDate = [.modified, .created, .added, .lastOpened].contains(id)
+            cell.show(label(for: id, item, date: isDate ? dateStyle(column) : .full), font: look.metrics.detailFont, trailing: Self.trailing(column))
+        }
         cell.alphaValue = item.hidden || look.git?.marks[item.name] == .ignored ? 0.55 : 1
         return cell
     }
@@ -259,14 +303,20 @@ final class FileScrollView: NSScrollView {
         case .modified: return DateLabel.text(item.modified, date)
         case .created: return DateLabel.text(item.created, date)
         case .added: return DateLabel.text(item.added, date)
+        case .lastOpened: return DateLabel.text(item.lastOpened, date)
         case .kind: return item.kind
-        case .dimensions: return ""
+        case .dimensions, .info, .comments, .rating, .version, .application: return ""
         case .ext: return item.ext.isEmpty ? "—" : "." + item.ext
         case .tags: return item.tagNames.isEmpty ? "—" : item.tagNames.joined(separator: ", ")
-        case .permissions: return item.mode == 0 ? "—" : String(format: "%04o", item.mode)
+        case .permissions: return item.accessLabel
+        case .group: return BrowserItemMetadata.groupName(for: item.gid)
+        case .owner: return BrowserItemMetadata.ownerName(for: item.uid)
+        case .label: return item.labelName.isEmpty ? "—" : item.labelName
+        case .parent: return item.parentName
+        case .path: return item.displayPath
         }
     }
-    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { rows.indices.contains(row) && rows[row].heading != nil }
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { rows.indices.contains(row) && rows[row].group != nil }
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { item(row) != nil }
     func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
         tableColumn?.identifier == Self.nameID ? item(row)?.name : nil
@@ -298,11 +348,49 @@ final class FileScrollView: NSScrollView {
     }
     /// Column View acts on this: clicking the highlighted folder in an earlier column goes back to it.
     func clickedSelectionAgain() { if listView { commands.activate() } else { reportSelection() } }
-    /// ← goes out and → goes in, in List as well as Columns.
+    func toggleDisclosure(at row: Int, recursive: Bool) {
+        guard listView, rows.indices.contains(row), let item = rows[row].item, item.browsable else { return }
+        stopWaitingToRename()
+        commands.activate()
+        commands.tab.toggleExpand(item.url, recursive: recursive)
+    }
+    /// ← collapses or steps out; → expands a folder or moves into its first child in List View.
     override func step(_ direction: Int) -> Bool {
-        if !listView { commands.tab.stepColumn(direction, from: commands.folder) }
-        else if direction < 0 { commands.activate(); commands.tab.goUp() }
-        else if chosen.count == 1, chosen[0].browsable { commands.open(chosen) }
+        if !listView { commands.tab.stepColumn(direction, from: commands.folder); return true }
+        guard let table else { return true }
+        if table.selectedRowIndexes.count == 1, let row = table.selectedRowIndexes.first, rows.indices.contains(row), let item = rows[row].item {
+            let entry = rows[row]
+            if direction > 0 {
+                if item.browsable {
+                    commands.activate()
+                    if !entry.isExpanded {
+                        commands.tab.expand(item.url)
+                    } else if rows.indices.contains(row + 1), rows[row + 1].depth > entry.depth {
+                        choose(row + 1)
+                        scroll(to: row + 1)
+                    }
+                }
+                return true
+            } else {
+                if item.browsable, entry.isExpanded {
+                    commands.activate()
+                    commands.tab.collapse(item.url)
+                    return true
+                }
+                if entry.depth > 0 {
+                    // Jump selection up to the enclosing expanded folder row.
+                    for parentRow in stride(from: row - 1, through: 0, by: -1) where rows[parentRow].item != nil && rows[parentRow].depth == entry.depth - 1 {
+                        choose(parentRow)
+                        scroll(to: parentRow)
+                        return true
+                    }
+                }
+                commands.activate()
+                commands.tab.goUp()
+                return true
+            }
+        }
+        if direction < 0 { commands.activate(); commands.tab.goUp() }
         return true
     }
     override func editor(at row: Int) -> NameEditor? {
@@ -320,16 +408,24 @@ final class FileScrollView: NSScrollView {
     func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forRowIndexes rowIndexes: IndexSet) { stopWaitingToRename() }
     func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { dragEnded(session, operation) }
     private func dropFolder(_ row: Int) -> BrowserItem? { item(row).flatMap { $0.browsable ? $0 : nil } }
+    private func dropTargetURL(for row: Int) -> URL? {
+        if let folder = dropFolder(row) { return folder.url }
+        if listView, rows.indices.contains(row), rows[row].depth > 0, let child = rows[row].item {
+            return child.url.deletingLastPathComponent()
+        }
+        return nil
+    }
     func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int, proposedDropOperation: NSTableView.DropOperation) -> NSDragOperation {
-        if proposedDropOperation == .on, let target = dropFolder(row) {
-            let operation = commands.dropOperation(info, onto: target.url)
+        if proposedDropOperation == .on, let target = dropTargetURL(for: row) {
+            let operation = commands.dropOperation(info, onto: target)
             if operation != [] { return operation }
         }
         tableView.setDropRow(-1, dropOperation: .on)
         return commands.dropOperation(info, onto: commands.folder)
     }
     func tableView(_ tableView: NSTableView, acceptDrop info: NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
-        commands.receive(info, into: dropOperation == .on ? dropFolder(row)?.url ?? commands.folder : commands.folder)
+        let target = dropOperation == .on ? (dropTargetURL(for: row) ?? commands.folder) : commands.folder
+        return commands.receive(info, into: target)
     }
     /// Holding a drag over a folder opens it.
     func folder(under info: NSDraggingInfo) -> BrowserItem? {
@@ -344,9 +440,47 @@ final class FileScrollView: NSScrollView {
     private func fillColumnMenu(_ menu: NSMenu) {
         let options = ViewOptions.shared
         menu.removeAllItems(); menu.autoenablesItems = false
-        for column in ListColumnID.allCases { menu.add(column.rawValue, checked: options.listColumns.contains(column)) { options.toggleListColumn(column) } }
+
+        menu.addItem(.sectionHeader(title: "Columns"))
+        var insertedName = false
+        for column in ListColumnID.alphabetical {
+            if !insertedName && column.menuTitle.localizedCaseInsensitiveCompare("Name") == .orderedDescending {
+                let nameItem = NSMenuItem(title: "Name", action: nil, keyEquivalent: "")
+                nameItem.state = .on
+                nameItem.isEnabled = false
+                menu.addItem(nameItem)
+                insertedName = true
+            }
+            menu.add(column.menuTitle, checked: options.listColumns.contains(column)) { options.toggleListColumn(column) }
+        }
+        if !insertedName {
+            let nameItem = NSMenuItem(title: "Name", action: nil, keyEquivalent: "")
+            nameItem.state = .on
+            nameItem.isEnabled = false
+            menu.addItem(nameItem)
+        }
         menu.addDivider()
         menu.add("Reset Columns") { [weak self] in options.resetListColumns(); self?.fitColumns() }
+
+        menu.addDivider()
+        menu.addItem(.sectionHeader(title: "Sort Direction"))
+        menu.add("Sort Ascending", checked: commands.tab.ascending) { [weak self] in
+            self?.commands.activate()
+            self?.commands.tab.ascending = true
+        }
+        menu.add("Sort Descending", checked: !commands.tab.ascending) { [weak self] in
+            self?.commands.activate()
+            self?.commands.tab.ascending = false
+        }
+
+        menu.addDivider()
+        menu.addItem(.sectionHeader(title: "Sort by"))
+        for sort in BrowserSort.alphabetical {
+            menu.add(sort.menuTitle, checked: commands.tab.sort == sort) { [weak self] in
+                self?.commands.activate()
+                self?.commands.tab.sort = sort
+            }
+        }
     }
 }
 
@@ -357,6 +491,10 @@ class FileTable: NSTableView, NSSpringLoadingDestination {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil), row = row(at: point), before = selectedRowIndexes
+        if row >= 0, let cell = view(atColumn: 0, row: row, makeIfNecessary: false) as? NameCell, cell.disclosureContains(event.locationInWindow) {
+            controller?.toggleDisclosure(at: row, recursive: event.modifierFlags.contains(.option))
+            return
+        }
         let plain = event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty
         let hadKeyboard = window?.firstResponder === self
         if event.clickCount > 1 { controller?.stopWaitingToRename() }
@@ -413,31 +551,36 @@ final class FileRowView: NSTableRowView {
 // MARK: - Cells
 
 final class NameCell: NSTableCellView, NameEditor {
+    enum DisclosureState: Equatable { case none, hiddenGutter, collapsed, expanded, loading }
     static let id = NSUserInterfaceItemIdentifier("NameCell")
-    private let art = ArtView(), name = NSTextField(labelWithString: ""), badges = BadgeView()
+    private let disclosure = DisclosureChevron(), art = ArtView(), name = NSTextField(labelWithString: ""), badges = BadgeView()
     private var item: BrowserItem?
     private var metrics: RowMetrics?
     private var color = NSColor.labelColor
     private var editing = false
+    private var depth = 0
+    private var disclosureState: DisclosureState = .none
+    private var zoom: CGFloat = 1
 
     init() {
         super.init(frame: .zero)
         identifier = Self.id
         name.lineBreakMode = .byTruncatingMiddle; name.usesSingleLineMode = true; name.allowsExpansionToolTips = true
         name.cell?.isScrollable = false
-        for view in [art, name, badges] as [NSView] { addSubview(view) }
+        for view in [disclosure, art, name, badges] as [NSView] { addSubview(view) }
         textField = name
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func show(_ item: BrowserItem, named typed: String?, look: FileLook, chevron: Bool) {
-        self.item = item; metrics = look.metrics
+    func show(_ item: BrowserItem, named typed: String?, look: FileLook, chevron: Bool, depth: Int = 0, disclosure disclosureState: DisclosureState = .none) {
+        self.item = item; metrics = look.metrics; self.depth = depth; self.disclosureState = disclosureState; self.zoom = look.zoom
         let mark = look.git?.marks[item.name], faded = item.hidden || mark == .ignored
         name.font = look.metrics.font
         name.stringValue = typed ?? item.name
         color = mark?.color ?? (item.brokenLink ? .secondaryLabelColor : .labelColor)
         art.alphaValue = faded ? 0.5 : 1; name.alphaValue = faded ? 0.6 : 1
         art.show(item, points: look.metrics.icon, thumbnails: look.thumbnails)
+        disclosure.show(disclosureState, zoom: look.zoom)
         badges.show(BadgeView.Content(tags: item.tagColors, mark: mark, link: item.link, broken: item.brokenLink, cloud: item.onlineOnly, chevron: chevron), zoom: look.zoom)
         toolTip = [item.brokenLink ? "The original of this link can’t be found" : nil, item.onlineOnly ? "Online only. Opening it downloads it." : nil, mark?.title].compactMap { $0 }.joined(separator: "\n")
         if toolTip == "" { toolTip = nil }
@@ -450,6 +593,7 @@ final class NameCell: NSTableCellView, NameEditor {
         let emphasized = backgroundStyle == .emphasized
         if !editing { name.textColor = emphasized ? .alternateSelectedControlTextColor : color }
         badges.emphasized = emphasized
+        disclosure.emphasized = emphasized
     }
 
     private var nameFrame: NSRect = .zero
@@ -458,12 +602,22 @@ final class NameCell: NSTableCellView, NameEditor {
     private func arrange() {
         guard let metrics else { return }
         let icon = metrics.icon, height = ceil(metrics.font.ascender - metrics.font.descender + metrics.font.leading) + 2
-        art.frame = NSRect(x: 2, y: ((bounds.height - icon) / 2).rounded(), width: icon, height: icon)
+        let indent = CGFloat(depth) * ceil(18 * zoom)
+        let gutter: CGFloat = disclosureState == .none ? 0 : ceil(16 * zoom)
+        disclosure.isHidden = disclosureState == .none || disclosureState == .hiddenGutter
+        disclosure.frame = NSRect(x: indent, y: 0, width: gutter, height: bounds.height)
+        art.frame = NSRect(x: indent + gutter + 2, y: ((bounds.height - icon) / 2).rounded(), width: icon, height: icon)
         let badgeWidth = min(badges.width, bounds.width / 2)
         badges.frame = NSRect(x: bounds.width - badgeWidth, y: 0, width: badgeWidth, height: bounds.height)
         let left = art.frame.maxX + max(5, icon * 0.2).rounded()
         nameFrame = NSRect(x: left, y: ((bounds.height - height) / 2).rounded(), width: max(0, badges.frame.minX - left - 2), height: height)
         name.frame = editing ? nameFrame.insetBy(dx: -2, dy: -2) : nameFrame
+    }
+    /// Hit target for the folder twirl chevron in List View.
+    func disclosureContains(_ point: NSPoint) -> Bool {
+        guard !disclosure.isHidden else { return false }
+        let local = convert(point, from: nil)
+        return disclosure.frame.insetBy(dx: -3, dy: 0).contains(local)
     }
     /// Only the letters count, so clicking the empty part of a row never starts a rename.
     func nameContains(_ point: NSPoint) -> Bool {
@@ -502,9 +656,240 @@ final class NameCell: NSTableCellView, NameEditor {
     }
 }
 
-/// Plain text: the columns after Name, and group headings.
+/// Group section row drawn on the content canvas (not AppKit's header-gray chrome) so it never blends into column headers.
+final class GroupRowView: NSTableRowView {
+    static let id = NSUserInterfaceItemIdentifier("GroupRow")
+
+    override var isGroupRowStyle: Bool {
+        get { false }
+        set { /* Prevent AppKit from painting the header-colored translucent group bar. */ }
+    }
+    override var isFloating: Bool {
+        didSet { if isFloating != oldValue { needsDisplay = true } }
+    }
+
+    override func layout() {
+        super.layout()
+        for subview in subviews where subview is GroupHeadingCell {
+            if subview.frame != bounds { subview.frame = bounds }
+        }
+    }
+
+    private var isPinnedWhileScrolled: Bool {
+        guard isFloating, let table = superview as? NSTableView, let clip = table.enclosingScrollView?.contentView else { return false }
+        let top = clip.bounds.origin.y + clip.contentInsets.top
+        return top > 4
+    }
+
+    override func drawSeparator(in dirtyRect: NSRect) {
+        // Group headers use their own inline hairline rule; avoid AppKit's extra floating-row separator at scroll top.
+    }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        let canvas = NSColor.alternatingContentBackgroundColors.first ?? .controlBackgroundColor
+        canvas.setFill()
+        dirtyRect.fill()
+        if isPinnedWhileScrolled {
+            let scale = window?.backingScaleFactor ?? 2
+            let hairline = 1 / scale
+            NSColor.separatorColor.withAlphaComponent(0.55).setFill()
+            NSRect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline).fill()
+        }
+    }
+}
+
+/// Accent-tinted section pill + extending hairline rule for grouped List View sections.
+private final class GroupHeadingCell: NSTableCellView {
+    static let id = NSUserInterfaceItemIdentifier("GroupHeadingCell")
+    private var group: BrowserListGroup?
+    private var accent: AccentPreset = .magenta
+    private var zoom: CGFloat = 1
+
+    init() {
+        super.init(frame: .zero)
+        identifier = Self.id
+        setAccessibilityRole(.group)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var isFlipped: Bool { true }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); needsDisplay = true }
+
+    func show(_ group: BrowserListGroup, accent: AccentPreset, zoom: CGFloat) {
+        self.group = group
+        self.accent = accent
+        self.zoom = max(0.8, zoom)
+        setAccessibilityLabel("\(group.title), \(group.count)")
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let group, bounds.width > 20, bounds.height > 8 else { return }
+        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let scale = window?.backingScaleFactor ?? 2
+        let hairline = 1 / scale
+        let accentColor = accent.nsColor
+
+        // Align the pill's left edge with the inset file icons below, and run the rule to the inset right edge.
+        let columnOrigin = (superview?.superview as? NSTableView).map { $0.rect(ofColumn: 0).minX } ?? 16
+        let leadingPad: CGFloat = frame.minX < 4 ? max(10, columnOrigin + 2) : 2
+        let trailingPad: CGFloat = frame.minX < 4 ? max(12, columnOrigin) : 4
+
+        let titleFont = ViewOptions.shared.nsFont(11, weight: .semibold)
+        let countFont = NSFont.monospacedDigitSystemFont(ofSize: ceil(10.5 * zoom), weight: .semibold)
+
+        let iconTint = isDark
+            ? (accentColor.blended(withFraction: 0.28, of: .white) ?? accentColor)
+            : (accentColor.blended(withFraction: 0.18, of: .black) ?? accentColor)
+        let titleColor = NSColor.labelColor.withAlphaComponent(isDark ? 0.92 : 0.88)
+        let countColor = isDark
+            ? (accentColor.blended(withFraction: 0.42, of: .white) ?? accentColor)
+            : (accentColor.blended(withFraction: 0.28, of: .black) ?? accentColor)
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        let titleAttr: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: titleColor, .paragraphStyle: paragraph]
+        let countAttr: [NSAttributedString.Key: Any] = [.font: countFont, .foregroundColor: countColor]
+
+        let titleStr = NSAttributedString(string: group.title, attributes: titleAttr)
+        let countStr = NSAttributedString(string: "\(group.count)", attributes: countAttr)
+        let titleNatural = titleStr.size()
+        let countSize = countStr.size()
+
+        let symConfig = NSImage.SymbolConfiguration(pointSize: 10.5 * zoom, weight: .semibold)
+            .applying(.init(paletteColors: [iconTint]))
+        let iconImage = NSImage(systemSymbolName: group.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(symConfig)
+        let iconWidth: CGFloat = iconImage != nil ? ceil(12 * zoom) : 0
+        let iconGap: CGFloat = iconImage != nil ? ceil(5 * zoom) : 0
+
+        let pillPadX = ceil(8 * zoom)
+        let dividerGap = ceil(7 * zoom)
+        let dividerWidth: CGFloat = 1
+        let pillHeight = min(bounds.height - 4, ceil(20 * zoom))
+        // Sit 1pt closer to the items below so the heading visually belongs to its section.
+        let pillY = floor((bounds.height - pillHeight) / 2) + 1
+
+        let fixedContent = pillPadX * 2 + iconWidth + iconGap + dividerGap * 2 + dividerWidth + ceil(countSize.width)
+        let maxPillWidth = max(fixedContent + 24, bounds.width - leadingPad - trailingPad)
+        let titleWidth = min(ceil(titleNatural.width), max(0, maxPillWidth - fixedContent))
+        let pillWidth = min(maxPillWidth, fixedContent + titleWidth)
+        let pillRect = NSRect(x: leadingPad, y: pillY, width: pillWidth, height: pillHeight)
+        let pillRadius = min(pillHeight / 2, ceil(6 * zoom))
+
+        // Subtle accent-washed pill chip.
+        let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: pillRadius, yRadius: pillRadius)
+        accentColor.withAlphaComponent(isDark ? 0.14 : 0.10).setFill()
+        pillPath.fill()
+
+        let strokeRect = pillRect.insetBy(dx: hairline / 2, dy: hairline / 2)
+        let strokePath = NSBezierPath(roundedRect: strokeRect, xRadius: max(0, pillRadius - hairline / 2), yRadius: max(0, pillRadius - hairline / 2))
+        strokePath.lineWidth = hairline
+        accentColor.withAlphaComponent(isDark ? 0.30 : 0.22).setStroke()
+        strokePath.stroke()
+
+        // Leading kind symbol.
+        var cursorX = pillRect.minX + pillPadX
+        if let iconImage {
+            let drawSize = iconImage.size
+            let iconW = min(iconWidth, drawSize.width)
+            let iconH = drawSize.height > 0 ? drawSize.height * (iconW / max(1, drawSize.width)) : iconW
+            let iconRect = NSRect(
+                x: cursorX + (iconWidth - iconW) / 2,
+                y: pillRect.minY + (pillRect.height - iconH) / 2,
+                width: iconW,
+                height: iconH
+            )
+            iconImage.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            cursorX += iconWidth + iconGap
+        }
+
+        // Section title (slight downward optical nudge so cap-height centers inside the pill).
+        let titleRect = NSRect(
+            x: cursorX,
+            y: pillRect.minY + (pillRect.height - titleNatural.height) / 2 + 0.5,
+            width: titleWidth,
+            height: titleNatural.height
+        )
+        titleStr.draw(in: titleRect)
+        cursorX += titleWidth + dividerGap
+
+        // Crisp vertical divider inside pill between title and count.
+        let tickHeight = max(8, pillHeight - ceil(8 * zoom))
+        let tickRect = NSRect(
+            x: floor(cursorX),
+            y: pillRect.minY + (pillRect.height - tickHeight) / 2,
+            width: hairline,
+            height: tickHeight
+        )
+        accentColor.withAlphaComponent(isDark ? 0.30 : 0.24).setFill()
+        tickRect.fill()
+        cursorX += dividerWidth + dividerGap
+
+        // Tabular count.
+        let countRect = NSRect(
+            x: cursorX,
+            y: pillRect.minY + (pillRect.height - countSize.height) / 2 + 0.5,
+            width: ceil(countSize.width),
+            height: countSize.height
+        )
+        countStr.draw(in: countRect)
+
+        // Extending horizontal hairline rule across the entire rest of the row.
+        let ruleStartX = pillRect.maxX + ceil(10 * zoom)
+        let ruleEndX = bounds.width - trailingPad
+        if ruleEndX - ruleStartX > 12 {
+            let ruleY = floor(pillRect.midY)
+            let ruleRect = NSRect(x: ruleStartX, y: ruleY, width: ruleEndX - ruleStartX, height: hairline)
+            let startColor = accentColor.withAlphaComponent(isDark ? 0.32 : 0.24)
+            let midColor = NSColor.separatorColor.withAlphaComponent(isDark ? 0.50 : 0.38)
+            let endColor = NSColor.separatorColor.withAlphaComponent(isDark ? 0.14 : 0.10)
+            if let gradient = NSGradient(colorsAndLocations: (startColor, 0.0), (midColor, 0.22), (endColor, 1.0)) {
+                gradient.draw(in: ruleRect, angle: 0)
+            } else {
+                midColor.setFill()
+                ruleRect.fill()
+            }
+        }
+    }
+}
+
+/// Crisp disclosure triangle (`>` / `v`) for expanding folders inline in List View.
+private final class DisclosureChevron: NSView {
+    private var state: NameCell.DisclosureState = .none
+    private var zoom: CGFloat = 1
+    var emphasized = false { didSet { if emphasized != oldValue { needsDisplay = true } } }
+
+    override var isFlipped: Bool { true }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); needsDisplay = true }
+
+    func show(_ state: NameCell.DisclosureState, zoom: CGFloat) {
+        self.state = state
+        self.zoom = zoom
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard state == .collapsed || state == .expanded || state == .loading else { return }
+        let symbolName = state == .collapsed ? "chevron.right" : "chevron.down"
+        let tint: NSColor = emphasized ? .alternateSelectedControlTextColor : .secondaryLabelColor
+        let config = NSImage.SymbolConfiguration(pointSize: max(8.5, 9.5 * zoom), weight: .semibold)
+            .applying(.init(paletteColors: [tint]))
+        guard let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: state == .collapsed ? "Expand folder" : "Collapse folder")?
+            .withSymbolConfiguration(config) else { return }
+        let size = image.size
+        let rect = NSRect(
+            x: ((bounds.width - size.width) / 2).rounded(),
+            y: ((bounds.height - size.height) / 2).rounded(),
+            width: size.width,
+            height: size.height
+        )
+        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: state == .loading ? 0.45 : 0.85, respectFlipped: true, hints: nil)
+    }
+}
+
+/// Plain text for the columns after Name.
 private final class TextCell: NSTableCellView {
-    static let id = NSUserInterfaceItemIdentifier("TextCell"), headingID = NSUserInterfaceItemIdentifier("HeadingCell")
+    static let id = NSUserInterfaceItemIdentifier("TextCell")
     private let label = NSTextField(labelWithString: "")
     private var request: FileArt.Request?
 
@@ -520,9 +905,11 @@ private final class TextCell: NSTableCellView {
         label.font = font; label.alignment = trailing ? .right : .left; label.stringValue = text
         needsLayout = true
     }
-    func showDimensions(of item: BrowserItem, font: NSFont) {
-        show("", font: font)
-        let known = FileArt.shared.dimensions(of: item, request: &request) { [weak self] size in self?.label.stringValue = size.isEmpty ? "—" : size }
+    func showAsync(column: ListColumnID, of item: BrowserItem, font: NSFont, trailing: Bool = false) {
+        show("", font: font, trailing: trailing)
+        let known = FileArt.shared.columnValue(for: column, of: item, request: &request) { [weak self] value in
+            self?.label.stringValue = value.isEmpty ? "—" : value
+        }
         if let known { label.stringValue = known.isEmpty ? "—" : known }
     }
     override func resizeSubviews(withOldSize oldSize: NSSize) { arrange() }
