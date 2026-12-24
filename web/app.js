@@ -1,157 +1,44 @@
 document.addEventListener("DOMContentLoaded", () => {
-  // ============================================================
-  // 1. REAL-APP HERO SHOWCASE (DIRECT A -> B + SUBTLE 3D TILT)
-  // ============================================================
-  const dockButtons = Array.from(document.querySelectorAll('#showcase-dock .dock-btn[role="tab"]'));
-  const shotLayers = Array.from(document.querySelectorAll(".shot-layer[data-shot]"));
-  const captionEl = document.getElementById("showcase-caption");
+  // 1. Vertical-Rail Interactive App Tour
+  const tourTabs = Array.from(document.querySelectorAll('#tour-rail .tour-step[role="tab"]'));
+  const tourShots = Array.from(document.querySelectorAll(".tour-shot[data-shot]"));
 
-  const captions = {
-    columns: "Physical folder tabs, custom Favorites groups, 3-column navigation, and a zero-flicker Media Inspector with one-click #HEX swatches and Copy\u00a0Path.",
-    quicklook: "Press Spacebar on Markdown or code to select and copy clean plain text, toggle Formatted or Raw, search with ⌘F, or click Edit to format and save with\u00a0⌘S.",
-    dual: "Expand folders inline in List View across 20 sortable columns while comparing or dragging files alongside a second pane in List, Column, or Icon\u00a0View.",
-    palette: "Tap ⌘K to fuzzy-jump across favorites, open tabs, and commands while an idle-safe embedded zsh terminal follows your active\u00a0folder.",
-    views: "Press ⌘J to dial in live interface zoom, custom fonts, text and icon sizes, row density, and all 20 List View columns, remembered per\u00a0folder."
-  };
-
-  function activateShot(key, focusTab = false) {
-    dockButtons.forEach((btn) => {
-      const isSelected = btn.dataset.shot === key;
-      btn.setAttribute("aria-selected", String(isSelected));
-      btn.tabIndex = isSelected ? 0 : -1;
-      if (isSelected && focusTab) btn.focus();
+  function activateTour(key, focusTab = false) {
+    tourTabs.forEach((btn) => {
+      const selected = btn.dataset.shot === key;
+      btn.setAttribute("aria-selected", String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) btn.focus();
     });
 
-    shotLayers.forEach((layer) => {
-      const isTarget = layer.dataset.shot === key;
+    tourShots.forEach((shot) => {
+      const isTarget = shot.dataset.shot === key;
       if (isTarget) {
-        layer.hidden = false;
-        // Force a frame so CSS transitions animate cleanly from initial state
-        window.requestAnimationFrame(() => {
-          layer.classList.add("is-active");
-        });
+        shot.hidden = false;
+        window.requestAnimationFrame(() => shot.classList.add("is-active"));
       } else {
-        layer.classList.remove("is-active");
-        layer.hidden = true;
+        shot.classList.remove("is-active");
+        shot.hidden = true;
       }
     });
-
-    if (captionEl && captions[key]) {
-      captionEl.textContent = captions[key];
-    }
   }
 
-  dockButtons.forEach((btn, idx) => {
-    btn.addEventListener("click", () => activateShot(btn.dataset.shot || "columns"));
+  tourTabs.forEach((btn, idx) => {
+    btn.addEventListener("click", () => activateTour(btn.dataset.shot || "columns"));
     btn.addEventListener("keydown", (e) => {
       let next = null;
-      if (e.key === "ArrowRight") next = dockButtons[(idx + 1) % dockButtons.length];
-      else if (e.key === "ArrowLeft") next = dockButtons[(idx - 1 + dockButtons.length) % dockButtons.length];
-      else if (e.key === "Home") next = dockButtons[0];
-      else if (e.key === "End") next = dockButtons[dockButtons.length - 1];
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") next = tourTabs[(idx + 1) % tourTabs.length];
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = tourTabs[(idx - 1 + tourTabs.length) % tourTabs.length];
+      else if (e.key === "Home") next = tourTabs[0];
+      else if (e.key === "End") next = tourTabs[tourTabs.length - 1];
       if (next) {
         e.preventDefault();
-        activateShot(next.dataset.shot || "columns", true);
+        activateTour(next.dataset.shot || "columns", true);
       }
     });
   });
 
-  // Subtle hardware tilt & studio specular highlight on desktop fine pointers only
-  const showcaseShell = document.getElementById("showcase-shell");
-  const showcaseCard = document.getElementById("showcase-card");
-  const showcaseSpecular = document.getElementById("showcase-specular");
-  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (showcaseShell && showcaseCard && finePointer && !reducedMotion) {
-    let rafId = null;
-    let targetRX = 0;
-    let targetRY = 0;
-    let targetLX = 50;
-    let targetLY = 20;
-
-    function renderTilt() {
-      rafId = null;
-      showcaseCard.style.transform = `rotateX(${targetRX.toFixed(2)}deg) rotateY(${targetRY.toFixed(2)}deg)`;
-      if (showcaseSpecular) {
-        showcaseSpecular.style.setProperty("--lx", `${targetLX.toFixed(1)}%`);
-        showcaseSpecular.style.setProperty("--ly", `${targetLY.toFixed(1)}%`);
-      }
-    }
-
-    showcaseShell.addEventListener("pointermove", (e) => {
-      const rect = showcaseShell.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      targetRY = nx * 4.5;
-      targetRX = -ny * 3.5;
-      targetLX = (nx + 0.5) * 100;
-      targetLY = (ny + 0.5) * 100;
-      if (!rafId) rafId = window.requestAnimationFrame(renderTilt);
-    });
-
-    showcaseShell.addEventListener("pointerleave", () => {
-      targetRX = 0;
-      targetRY = 0;
-      targetLX = 50;
-      targetLY = 18;
-      if (!rafId) rafId = window.requestAnimationFrame(renderTilt);
-    });
-  }
-
-  // ============================================================
-  // 2. BELOW-THE-FOLD PHYSICAL FOLDER TAB SHOWCASE & DEMOS
-  // ============================================================
-  const tabs = Array.from(document.querySelectorAll('.phys-tab[role="tab"]'));
-  const panels = Array.from(document.querySelectorAll('.tab-panel[role="tabpanel"]'));
-
-  function activateTab(tab, focusTab = false) {
-    const targetId = tab.getAttribute("aria-controls");
-    tabs.forEach((t) => {
-      const isSelected = t === tab;
-      t.setAttribute("aria-selected", String(isSelected));
-      t.tabIndex = isSelected ? 0 : -1;
-    });
-    panels.forEach((p) => {
-      p.hidden = p.id !== targetId;
-    });
-    if (focusTab) tab.focus();
-  }
-
-  tabs.forEach((tab, idx) => {
-    tab.addEventListener("click", () => activateTab(tab));
-    tab.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        activateTab(tabs[(idx + 1) % tabs.length], true);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        activateTab(tabs[(idx - 1 + tabs.length) % tabs.length], true);
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        activateTab(tabs[0], true);
-      } else if (e.key === "End") {
-        e.preventDefault();
-        activateTab(tabs[tabs.length - 1], true);
-      }
-    });
-  });
-
-  const swatchChips = Array.from(document.querySelectorAll(".swatch-chip[data-copy]"));
-  const swatchFeedback = document.getElementById("swatch-feedback");
-  swatchChips.forEach((chip) => {
-    chip.addEventListener("click", async () => {
-      const hex = chip.getAttribute("data-copy") || "";
-      try {
-        await navigator.clipboard.writeText(hex);
-        if (swatchFeedback) swatchFeedback.textContent = `Copied ${hex} to clipboard.`;
-      } catch {
-        if (swatchFeedback) swatchFeedback.textContent = `Selected ${hex}.`;
-      }
-    });
-  });
-
-  // Interactive Quick Look Formatted / Raw & Edit / Save demo card
+  // 2. Mini Quick Look Formatted / Raw & Edit / Save Demo
   const qlDemo = document.getElementById("ql-demo");
   if (qlDemo) {
     const qlModeBtns = Array.from(qlDemo.querySelectorAll("[data-ql-mode]"));
@@ -174,7 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
         qlEdit.classList.toggle("is-saving", qlEditing);
       }
       if (qlMeta) {
-        qlMeta.textContent = qlEditing ? "Editing · Markdown · 184 bytes" : "Markdown · 184 bytes";
+        qlMeta.textContent = qlEditing ? "Editing · Markdown · 92 bytes" : "Markdown · 92 bytes";
       }
     }
 
@@ -189,20 +76,55 @@ document.addEventListener("DOMContentLoaded", () => {
       qlEditing = !qlEditing;
       syncQLDemo();
       if (!qlEditing && qlMeta) {
-        qlMeta.textContent = "Saved · Markdown · 184 bytes";
+        qlMeta.textContent = "Saved · Markdown · 92 bytes";
         window.setTimeout(() => {
-          if (!qlEditing && qlMeta) qlMeta.textContent = "Markdown · 184 bytes";
+          if (!qlEditing && qlMeta) qlMeta.textContent = "Markdown · 92 bytes";
         }, 1400);
       }
     });
 
     qlCopy?.addEventListener("click", async () => {
       const text = qlRaw?.textContent || "";
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch { /* ignore clipboard permission errors */ }
+      try { await navigator.clipboard.writeText(text); } catch { /* ignore */ }
       qlCopy.textContent = "Copied";
       window.setTimeout(() => { qlCopy.textContent = "Copy"; }, 1200);
     });
   }
+
+  // 3. Interactive 11 Copy Path Formats Workbench
+  const pathPills = Array.from(document.querySelectorAll("#path-pills button[data-path]"));
+  const pathCode = document.getElementById("path-output-code");
+  const pathCopyBtn = document.getElementById("path-copy-btn");
+  const pathStatus = document.getElementById("path-copy-status");
+
+  pathPills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      pathPills.forEach((p) => p.classList.toggle("is-on", p === pill));
+      if (pathCode) pathCode.textContent = pill.dataset.path || "";
+      if (pathStatus) pathStatus.textContent = `${pill.textContent} format ready`;
+    });
+  });
+
+  pathCopyBtn?.addEventListener("click", async () => {
+    const val = pathCode?.textContent || "";
+    try { await navigator.clipboard.writeText(val); } catch { /* ignore */ }
+    pathCopyBtn.textContent = "Copied";
+    if (pathStatus) pathStatus.textContent = "Copied to clipboard";
+    window.setTimeout(() => { pathCopyBtn.textContent = "Copy"; }, 1200);
+  });
+
+  // 4. Interactive #HEX Swatches
+  const swatchChips = Array.from(document.querySelectorAll(".swatch-chip[data-copy]"));
+  const swatchFeedback = document.getElementById("swatch-feedback");
+  swatchChips.forEach((chip) => {
+    chip.addEventListener("click", async () => {
+      const hex = chip.getAttribute("data-copy") || "";
+      try {
+        await navigator.clipboard.writeText(hex);
+        if (swatchFeedback) swatchFeedback.textContent = `Copied ${hex}`;
+      } catch {
+        if (swatchFeedback) swatchFeedback.textContent = `Selected ${hex}`;
+      }
+    });
+  });
 });
