@@ -107,7 +107,13 @@ private struct EditMenu: View {
     let workspace: Workspace?
     /// Files when the keyboard is on them, text when it isn't.
     private func route(_ action: Selector, _ files: (Workspace) -> Void) {
-        if let workspace, !typing, !workspace.covered { files(workspace) } else { edit(action) }
+        if let workspace, NSApp.keyWindow === workspace.window, !typing, !workspace.covered {
+            files(workspace)
+        } else if action == #selector(NSText.copy(_:)), QuickLook.shared.isKeyWindow {
+            if !QuickLook.shared.copySelectedText(), let workspace, !workspace.covered { files(workspace) }
+        } else {
+            edit(action)
+        }
     }
     var body: some View {
         Button("Cut") { route(#selector(NSText.cut(_:))) { $0.cutFiles() } }.keyboardShortcut("x")
@@ -119,7 +125,8 @@ private struct EditMenu: View {
         }
         Divider()
         Button("Select All") {
-            if !edit(#selector(NSResponder.selectAll(_:))), let workspace, !workspace.covered {
+            if QuickLook.shared.selectAllText() { return }
+            if !edit(#selector(NSResponder.selectAll(_:))), let workspace, NSApp.keyWindow === workspace.window, !workspace.covered {
                 workspace.focusFiles()
                 DispatchQueue.main.async { edit(#selector(NSResponder.selectAll(_:))) }
             }
@@ -180,10 +187,16 @@ private struct GoMenu: View {
     let workspace: Workspace
     var body: some View {
         let pane = workspace.active, tab = pane.tab
-        Button("Jump To…") { workspace.showingPalette.toggle() }.keyboardShortcut("k")
+        Button("Jump To…") {
+            if QuickLook.shared.performMarkdownLink() { return }
+            workspace.showingPalette.toggle()
+        }.keyboardShortcut("k")
         Button("Go to Folder…") { workspace.fieldRequest = .path }.keyboardShortcut("g", modifiers: [.command, .shift])
         Button("Filter This Folder") { workspace.fieldRequest = .filter }.keyboardShortcut("f", modifiers: [.command, .option])
-        Button("Find Files…") { workspace.present(.search) }.keyboardShortcut("f")
+        Button("Find Files…") {
+            if QuickLook.shared.performFind() { return }
+            workspace.present(.search)
+        }.keyboardShortcut("f")
         Divider()
         Button("Back") { tab.back() }.keyboardShortcut("[").disabled(tab.history.isEmpty)
         Button("Forward") { tab.forward() }.keyboardShortcut("]").disabled(tab.future.isEmpty)
