@@ -1,13 +1,13 @@
 # FinderBreck current status
 
-Updated 2026-12-18. FinderBreck is a native macOS 14+ file browser (SwiftUI + AppKit + Quick Look + libarchive + SwiftTerm) built for Danny Breckenridge's design and front-end development workflow.
+Updated 2026-12-24. FinderBreck is a native macOS 14+ file browser (SwiftUI + AppKit + Quick Look + libarchive + SwiftTerm) built for Danny Breckenridge's design and front-end development workflow.
 
 ## Release, Signing & Infrastructure
 - **Public repo:** `https://github.com/dbreck/finderbreck` (`main` branch, clean history).
-- **Latest release:** **`v0.1.11`** (`build 12`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.11`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`).
+- **Latest release:** **`v0.1.12`** (`build 13`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.12`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`).
 - **Notarization setup:** Keychain profile `finderbreck` (Team `7DMXWUCLVN`). One-command release script: `./scripts/package-release.sh`. Keep the Mac unlocked while it runs: macOS hides the notarization login behind the lock screen. Account and backup details stay out of this public file.
 - **Marketing site:** Live at `https://finderbreck.app` and `https://www.finderbreck.app` (`web/`, deployed on Vercel). `/download` and `/download/zip` redirect to latest GitHub release DMG and ZIP.
-- **Automated tests:** **167 tests** (`swift test`; `InteractionCostProbe` and `WindowShots` skip unless their environment variables are set), covering core file operations, Copy Path formats (including Terminal), guarded deletes, batch rename, Find Files, image conversion, Favorites groups and icon/emoji editor catalog, List View grouped section pluralization, inline folder expansion, extended columns/sorting, dual-pane safe-area layout and toolbar menu state, update checker, viewport fill geometry, Column View + Inspector hit-testing, and everyday use driven through the real window (linked folders, favorites column rooting, rename, undo, open, zoom, Show in Finder).
+- **Automated tests:** **173 tests** (`swift test`; `InteractionCostProbe` and `WindowShots` skip unless their environment variables are set), covering core file operations, Copy Path formats (including Terminal), guarded deletes, batch rename, Find Files, image conversion, Favorites groups and icon/emoji editor catalog, List View grouped section pluralization, inline folder expansion, extended columns/sorting, dual-pane safe-area layout and toolbar menu state, Quick Look selectable text/Markdown previews and inline editor transforms/undo, update checker, viewport fill geometry, Column View + Inspector hit-testing, and everyday use driven through the real window (linked folders, favorites column rooting, rename, undo, open, zoom, Show in Finder).
 
 ## Implemented Capabilities
 - **Navigation, Layout & Tactile Craft:**
@@ -22,7 +22,7 @@ Updated 2026-12-18. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **File Operations, Quick Look & System Integration:**
   - 11 Copy Path formats (POSIX, Terminal backslash-escaped, Shell-Escaped, Tilde, `file://`, Relative to Project/Git Root, Filename, Stem, Markdown, HTML, CSS `url()`).
   - Native `⌘C`/`⌘X`/`⌘V`/`⌥⌘V`/`⌘Z`, cascading **Open With**, Move to Trash (`⌘⌫`), guarded **Delete Immediately** (`⌥⌘⌫`), Trash Manager, guarded FIFO transfer queue with Undo/Redo, Folder Sync/Compare, Batch Rename (`kebab-case`), Archive compress/extract, Folder Size, Duplicates, Checksums, Tags, Permissions, and Text/Hex editors.
-  - Resizable floating **Quick Look** panel (`QuickLookPanel.swift`).
+  - Resizable floating **Quick Look** panel (`QuickLookPanel.swift`, `QuickLookTextPreview.swift`, `QuickLookMarkdownEditor.swift`) with native selectable text/code/Markdown previews, **Formatted / Raw** toggle, inline `⌘F` Find, clean plain-text copy (`⌘C` / **Copy** button), and inline **Edit → Save** (`⌘S`) with a live-styled Markdown formatting toolbar.
   - **Default File Browser** support (`NSFileViewer`, folder/volume document types, `misc/mvis` and `misc/slct` handlers, loop-safe `Reveal in Finder`): one switch in **Settings -> General** and the FinderBreck menu.
   - Automatic launch update check + **Check for Updates…** + verified self-updater (`UpdateChecker.swift`).
 - **Design & Front-End Superpowers:**
