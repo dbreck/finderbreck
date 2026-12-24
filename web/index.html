@@ -34,69 +34,11 @@
     </div>
   </header>
 
-  <!-- Glowing Right-Edge Chapter & Jump Rail -->
-  <nav class="chapter-rail" id="chapter-rail" aria-label="Section navigation">
-    <div class="rail-spine" aria-hidden="true"></div>
-    <button type="button" class="rail-node is-active" data-rail="act:0" aria-label="Overview">
-      <span class="rail-label">Overview</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-      </span>
-    </button>
-    <button type="button" class="rail-node" data-rail="act:1" aria-label="Favorites and Groups">
-      <span class="rail-label">Favorites &amp; Groups</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
-      </span>
-    </button>
-    <button type="button" class="rail-node" data-rail="act:2" aria-label="Physical Tabs and Breadcrumbs">
-      <span class="rail-label">Tabs &amp; Breadcrumbs</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-      </span>
-    </button>
-    <button type="button" class="rail-node" data-rail="act:3" aria-label="Columns, List, and Dual Pane">
-      <span class="rail-label">Views &amp; Dual Pane</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
-      </span>
-    </button>
-    <button type="button" class="rail-node" data-rail="act:4" aria-label="Embedded Terminal and Command Palette">
-      <span class="rail-label">Terminal &amp; ⌘K</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-      </span>
-    </button>
-    <button type="button" class="rail-node" data-rail="act:5" aria-label="Media and Design Inspector">
-      <span class="rail-label">Media Inspector</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="12.5" r="2.5"/><circle cx="8.5" cy="8.5" r="2.5"/><circle cx="7.5" cy="15.5" r="2.5"/></svg>
-      </span>
-    </button>
-    <span class="rail-divider" aria-hidden="true"></span>
-    <button type="button" class="rail-node" data-rail="section:tools" aria-label="Jump to Built-In Tools">
-      <span class="rail-label">Built-In Tools</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-      </span>
-    </button>
-    <button type="button" class="rail-node" data-rail="section:download" aria-label="Jump to Download">
-      <span class="rail-label">Download</span>
-      <span class="rail-spot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      </span>
-    </button>
-  </nav>
-
   <main>
-    <!-- Frameless 3D Feature Storytelling Stage (Pinned & Scrubbed across 6 Product Acts) -->
-    <section id="stage-reveal" class="reveal-track" aria-label="FinderBreck interactive 3D feature showcase">
-      <div class="reveal-viewport">
-        <!-- Studio void lighting that shifts with active feature -->
-        <div class="void-glow void-glow--primary" id="void-glow" aria-hidden="true"></div>
-        <div class="void-floor" aria-hidden="true"></div>
-
-        <!-- ACT 0: Opening Hero Title (lifts away as Feature Zooms begin) -->
+    <!-- Interactive 3D Feature Stage (Normal Scroll, Direct A -> B Switching) -->
+    <section id="stage-reveal" class="hero-stage-section" aria-label="FinderBreck interactive feature showcase">
+      <div class="void-glow void-glow--primary" id="void-glow" aria-hidden="true"></div>
+      <div class="container hero-stage-inner">
         <div class="opening-title" id="opening-title">
           <p class="opening-kicker">FinderBreck for macOS</p>
           <h1>Files, machined.</h1>
@@ -105,15 +47,23 @@
             <a class="btn btn-primary" href="/download">Download for macOS</a>
             <a class="btn btn-ghost" href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">View on GitHub</a>
           </div>
-          <div class="scroll-hint" aria-hidden="true">
-            <span>Scroll to tour features</span>
-            <i class="scroll-chevron"></i>
-          </div>
         </div>
 
-        <!-- True 3D World Space (Zero Container Box) -->
-        <div class="scene-3d" id="scene-3d">
-          <div class="monolith-rig" id="monolith-rig" data-focus="all">
+        <!-- Direct Feature Switcher -->
+        <div class="stage-switcher" id="stage-switcher" role="tablist" aria-label="Interactive showcase views">
+          <button type="button" class="stage-pill" role="tab" data-stage="overview" aria-selected="true">Overview</button>
+          <button type="button" class="stage-pill" role="tab" data-stage="favorites" aria-selected="false">Favorites</button>
+          <button type="button" class="stage-pill" role="tab" data-stage="tabs" aria-selected="false">Tabs &amp; Path</button>
+          <button type="button" class="stage-pill" role="tab" data-stage="views" aria-selected="false">Views &amp; Dual</button>
+          <button type="button" class="stage-pill" role="tab" data-stage="quicklook" aria-selected="false">Quick Look &amp; Edit</button>
+          <button type="button" class="stage-pill" role="tab" data-stage="terminal" aria-selected="false">Terminal &amp; ⌘K</button>
+          <button type="button" class="stage-pill" role="tab" data-stage="inspector" aria-selected="false">Inspector</button>
+        </div>
+
+        <!-- 3D Hardware Stage -->
+        <div class="stage-frame" id="stage-frame">
+          <div class="scene-3d" id="scene-3d">
+            <div class="monolith-rig" id="monolith-rig" data-focus="overview">
 
             <!-- LAYER 0: Main Window Base Chassis -->
             <div class="layer-3d layer-chassis" id="layer-chassis">
@@ -365,74 +315,65 @@
               </div>
             </div>
 
+            <!-- LAYER +6: Floating Quick Look + Inline Markdown Editor -->
+            <div class="layer-3d layer-quicklook" id="layer-quicklook" aria-hidden="true">
+              <div class="ql-stage-bar">
+                <div class="traffic-lights" aria-hidden="true">
+                  <span class="tl tl-r"></span>
+                  <span class="tl tl-y"></span>
+                  <span class="tl tl-g"></span>
+                </div>
+                <span class="ql-stage-title">README.md</span>
+                <span class="ql-stage-badge">Space</span>
+              </div>
+              <div class="ql-stage-mdbar">
+                <span>H1</span><span>H2</span><span>H3</span>
+                <i></i>
+                <span><strong>B</strong></span><span><em>I</em></span><span>&lt;/&gt;</span>
+                <i></i>
+                <span>•</span><span>☑</span><span>”</span><span>🔗</span>
+              </div>
+              <div class="ql-stage-body">
+                <div class="ql-stage-fm">---<br/>title: Northstar Launch Notes<br/>updated: 2026-12-24<br/>---</div>
+                <div class="ql-stage-h1"><em class="ql-syn"># </em>Release Checklist</div>
+                <div class="ql-stage-p">Select and copy clean plain text with <span class="ql-code">⌘C</span>, search inline with <span class="ql-code">⌘F</span>, or click <strong>Edit</strong> to format and save right inside Quick Look.</div>
+                <div class="ql-stage-li">☑ Native selectable Markdown &amp; code previews</div>
+                <div class="ql-stage-li">☑ Lossless live-styled editor with <span class="ql-code">⌘S</span> guarded Save</div>
+              </div>
+              <div class="ql-stage-foot">
+                <span class="ql-stage-meta">Editing · Markdown Document · 1.4 KB</span>
+                <div class="ql-stage-controls">
+                  <span class="ql-stage-seg"><em>Formatted</em><span>Raw</span></span>
+                  <span class="ql-stage-btn">Cancel</span>
+                  <span class="ql-stage-btn ql-stage-btn--save">Save</span>
+                </div>
+              </div>
+            </div>
+
+            </div>
           </div>
         </div>
 
-        <!-- Side-by-Side Feature Storytelling Copy (Alternating Right / Left beside the zoomed 3D component) -->
-        <div class="copy-scrim copy-scrim--left" id="copy-scrim-left" aria-hidden="true"></div>
-        <div class="copy-scrim copy-scrim--right" id="copy-scrim-right" aria-hidden="true"></div>
-        <div class="feature-copy-layer">
-          <!-- ACT 1: Sidebar zoomed on LEFT -> Copy on RIGHT -->
-          <article class="feature-card feature-card--right" data-act="1">
-            <span class="act-eyebrow">Favorites &amp; Groups</span>
-            <h2>Every client folder, one click away.</h2>
-            <p>Build collapsible groups with a curated icon and emoji catalog, custom color dots, symlink-safe folder navigation, or import your Path Finder sidebar in one click.</p>
-            <div class="feature-chips">
-              <span>Icon &amp; Emoji Catalog</span>
-              <span>Linked Folders</span>
-              <span>Path Finder Import</span>
+        <!-- Clean Caption Bar Below Stage (Direct A -> B Switch, No Scroll Hijack) -->
+        <div class="stage-caption" id="stage-caption" aria-live="polite">
+          <div class="stage-caption-copy">
+            <span class="act-eyebrow" id="stage-eyebrow">Native macOS Architecture</span>
+            <h2 id="stage-heading">Everything in reach, nothing in your way.</h2>
+            <p id="stage-body">Physical folder tabs, collapsible favorite groups, selectable Quick Look with inline Markdown editing, an embedded zsh terminal, and a zero-flicker Media Inspector.</p>
+          </div>
+          <div class="stage-caption-right">
+            <div class="feature-chips" id="stage-chips">
+              <span>SwiftUI &amp; AppKit</span>
+              <span>6 ms Selection</span>
+              <span>Default File Browser</span>
             </div>
-          </article>
-
-          <!-- ACT 2: Physical Tabs zoomed on RIGHT -> Copy on LEFT -->
-          <article class="feature-card feature-card--left" data-act="2">
-            <span class="act-eyebrow">Physical Tabs &amp; Breadcrumbs</span>
-            <h2>Real folder tabs that merge into your path.</h2>
-            <p>Anodized tabs with concave fillets flow straight into the breadcrumb deck. Click any chevron to jump to sibling folders, or press Shift+Cmd+G to edit paths inline.</p>
-            <div class="feature-chips">
-              <span>Tactile Chrome</span>
-              <span>Sibling Chevrons</span>
-              <span>⇧⌘G Path Edit</span>
-            </div>
-          </article>
-
-          <!-- ACT 3: Live Views zoomed on RIGHT -> Copy on LEFT -->
-          <article class="feature-card feature-card--left" data-act="3">
-            <span class="act-eyebrow">Adaptive Views</span>
-            <h2>Columns, List, and Dual Pane on demand.</h2>
-            <p>Native AppKit views select in 6 ms on 4,000+ files. Expand folders inline in List View across 20 sortable columns, zoom the UI with ⌘J, and split Dual Pane side-by-side or stacked.</p>
-            <div class="live-mode-strip" id="live-mode-strip">
+            <div class="live-mode-strip" id="live-mode-strip" hidden>
               <button type="button" data-mode="columns" class="is-on">⌘3 Columns</button>
               <button type="button" data-mode="list">⌘2 List</button>
               <button type="button" data-mode="dual">⇧⌘D Dual Pane</button>
             </div>
-          </article>
-
-          <!-- ACT 4: Terminal & ⌘K zoomed on LEFT -> Copy on RIGHT -->
-          <article class="feature-card feature-card--right" data-act="4">
-            <span class="act-eyebrow">Terminal &amp; Command Palette</span>
-            <h2>zsh where you are. ⌘K to anywhere.</h2>
-            <p>Open a real embedded shell that starts in your current folder and only follows navigation when idle. Tap Cmd+K to fuzzy-jump across favorites, recent folders, and commands.</p>
-            <div class="feature-chips">
-              <span>⌥⌘J Shell Shelf</span>
-              <span>⌘K Command Palette</span>
-              <span>Idle-Safe Follow</span>
-            </div>
-          </article>
-
-          <!-- ACT 5: Media Inspector zoomed on RIGHT -> Copy on LEFT -->
-          <article class="feature-card feature-card--left" data-act="5">
-            <span class="act-eyebrow">Media &amp; Design Inspector</span>
-            <h2>Swatches, specs, and WebP built right in.</h2>
-            <p>Preview images, SVGs, fonts, and source files over a real transparency checkerboard. Click any extracted palette swatch to copy #HEX, or batch export WebP and AVIF in place.</p>
-            <div class="feature-chips">
-              <span>Click to Copy #HEX</span>
-              <span>WebP · AVIF · HEIC</span>
-              <span>SVG &amp; Font Preview</span>
-            </div>
-          </article>
+          </div>
         </div>
-
       </div>
     </section>
 
@@ -748,7 +689,6 @@ Copy clean text with `⌘C`, search with `⌘F`, or edit inline.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>
