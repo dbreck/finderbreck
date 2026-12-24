@@ -7,7 +7,7 @@
   <meta name="description" content="A fast, native macOS file browser built in SwiftUI and AppKit. Physical folder tabs, selectable Quick Look with inline Markdown editor, View Options zoom, collapsible favorite groups, embedded zsh terminal, and one-switch default file browser support." />
   <meta property="og:title" content="FinderBreck for macOS" />
   <meta property="og:description" content="Native macOS speed, physical folder tabs, Quick Look Markdown editor, View Options zoom, and design-dev tools in one quiet app." />
-  <meta property="og:image" content="https://finderbreck.app/assets/hero-showcase.jpg" />
+  <meta property="og:image" content="https://finderbreck.app/assets/shots/1-columns-inspector.webp" />
   <meta property="og:url" content="https://finderbreck.app" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
   <link rel="apple-touch-icon" href="/assets/app-icon.png" />
@@ -35,345 +35,77 @@
   </header>
 
   <main>
-    <!-- Interactive 3D Feature Stage (Normal Scroll, Direct A -> B Switching) -->
+    <!-- Interactive Real-App Showcase (Normal Scroll, Direct A -> B Switching) -->
     <section id="stage-reveal" class="hero-stage-section" aria-label="FinderBreck interactive feature showcase">
-      <div class="void-glow void-glow--primary" id="void-glow" aria-hidden="true"></div>
+      <div class="void-glow" aria-hidden="true"></div>
       <div class="container hero-stage-inner">
-        <div class="opening-title" id="opening-title">
+        <div class="opening-title">
           <p class="opening-kicker">FinderBreck for macOS</p>
           <h1>Files, machined.</h1>
-          <p class="opening-sub">A native SwiftUI and AppKit file browser built for designers and front-end developers.</p>
+          <p class="opening-sub">Native SwiftUI and AppKit speed for designers and front-end&nbsp;developers.</p>
           <div class="opening-actions">
             <a class="btn btn-primary" href="/download">Download for macOS</a>
             <a class="btn btn-ghost" href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">View on GitHub</a>
           </div>
         </div>
 
-        <!-- Direct Feature Switcher -->
-        <div class="stage-switcher" id="stage-switcher" role="tablist" aria-label="Interactive showcase views">
-          <button type="button" class="stage-pill" role="tab" data-stage="overview" aria-selected="true">Overview</button>
-          <button type="button" class="stage-pill" role="tab" data-stage="favorites" aria-selected="false">Favorites</button>
-          <button type="button" class="stage-pill" role="tab" data-stage="tabs" aria-selected="false">Tabs &amp; Path</button>
-          <button type="button" class="stage-pill" role="tab" data-stage="views" aria-selected="false">Views &amp; Dual</button>
-          <button type="button" class="stage-pill" role="tab" data-stage="quicklook" aria-selected="false">Quick Look &amp; Edit</button>
-          <button type="button" class="stage-pill" role="tab" data-stage="terminal" aria-selected="false">Terminal &amp; ⌘K</button>
-          <button type="button" class="stage-pill" role="tab" data-stage="inspector" aria-selected="false">Inspector</button>
-        </div>
-
-        <!-- 3D Hardware Stage -->
-        <div class="stage-frame" id="stage-frame">
-          <div class="scene-3d" id="scene-3d">
-            <div class="monolith-rig" id="monolith-rig" data-focus="overview">
-
-            <!-- LAYER 0: Main Window Base Chassis -->
-            <div class="layer-3d layer-chassis" id="layer-chassis">
-              <div class="chassis-specular" id="chassis-specular" aria-hidden="true"></div>
-
-              <!-- Title / Toolbar Strip -->
-              <div class="mac-titlebar">
-                <div class="traffic-lights" aria-hidden="true">
-                  <span class="tl tl-r"></span>
-                  <span class="tl tl-y"></span>
-                  <span class="tl tl-g"></span>
-                </div>
-                <div class="mac-toolbar-pills">
-                  <span class="tb-pill">Back / Forward</span>
-                  <span class="tb-pill tb-pill--active" id="tb-view-label">Columns</span>
-                  <span class="tb-pill">Quick Look</span>
-                  <span class="tb-pill">Copy Path</span>
-                  <span class="tb-pill">Find ⌘F</span>
-                  <span class="tb-pill">Terminal ⌥⌘J</span>
-                  <span class="tb-pill">Convert</span>
-                </div>
+        <!-- Real 2x Retina macOS App Showcase -->
+        <div class="showcase-shell" id="showcase-shell">
+          <div class="showcase-card" id="showcase-card">
+            <div class="showcase-specular" id="showcase-specular" aria-hidden="true"></div>
+            <div class="showcase-viewport">
+              <div class="shot-layer is-active" data-shot="columns" role="tabpanel" id="shot-panel-columns" aria-labelledby="shot-tab-columns">
+                <img src="/assets/shots/1-columns-inspector.webp" alt="FinderBreck in Column View with physical folder tabs, Favorites groups, and Media Inspector showing extracted hex color swatches" width="1440" height="860" fetchpriority="high" />
               </div>
 
-              <!-- LAYER +1: Physical Folder Tab Bar & Breadcrumb Deck -->
-              <div class="layer-3d layer-tabs" id="layer-tabs">
-                <div class="fb-tab-trough">
-                  <div class="fb-ptab fb-ptab--active">
-                    <span class="fb-folder-dot"></span>
-                    <span>northstar-theme</span>
-                  </div>
-                  <div class="fb-ptab">
-                    <span class="fb-folder-dot fb-folder-dot--dim"></span>
-                    <span>brand-assets</span>
-                  </div>
-                  <div class="fb-ptab">
-                    <span class="fb-folder-dot fb-folder-dot--dim"></span>
-                    <span>components</span>
-                  </div>
-                  <div class="fb-ptab-plus">+</div>
-                </div>
-                <div class="fb-breadcrumb-deck">
-                  <span class="fb-crumb">Macintosh HD</span>
-                  <span class="fb-chev">&rsaquo;</span>
-                  <span class="fb-crumb">Sites</span>
-                  <span class="fb-chev">&rsaquo;</span>
-                  <span class="fb-crumb">northstar</span>
-                  <span class="fb-chev">&rsaquo;</span>
-                  <span class="fb-crumb">themes</span>
-                  <span class="fb-chev">&rsaquo;</span>
-                  <span class="fb-crumb fb-crumb--active">northstar-theme</span>
-                  <div class="fb-view-rocker" id="view-rocker">
-                    <span data-mode="columns" class="is-on">Cols</span>
-                    <span data-mode="list">List</span>
-                    <span data-mode="dual">Dual</span>
-                  </div>
-                </div>
+              <div class="shot-layer shot-layer--overlay" data-shot="quicklook" role="tabpanel" id="shot-panel-quicklook" aria-labelledby="shot-tab-quicklook" hidden>
+                <img class="shot-backdrop" src="/assets/shots/2-dual-list.webp" alt="" aria-hidden="true" width="1440" height="860" loading="lazy" />
+                <img class="shot-float shot-float--ql" src="/assets/shots/4-quicklook-markdown.webp" alt="FinderBreck Quick Look window showing formatted Markdown with YAML frontmatter, checklist, code block, Formatted and Raw toggle, Copy, and Edit buttons" width="920" height="652" loading="lazy" />
               </div>
 
-              <!-- Main 3-Column Body -->
-              <div class="mac-body">
-                <!-- LAYER +2: Collapsible Favorites Sidebar -->
-                <aside class="layer-3d layer-sidebar" id="layer-sidebar" aria-label="Sidebar preview">
-                  <div class="sb-section-head">
-                    <span class="sb-chev">▾</span>
-                    <span class="sb-gicon sb-gicon--pink"></span>
-                    <span>Projects</span>
-                  </div>
-                  <div class="sb-item">nordic-studio</div>
-                  <div class="sb-item">finderbreck</div>
-
-                  <div class="sb-section-head">
-                    <span class="sb-chev">▾</span>
-                    <span class="sb-gicon sb-gicon--cyan"></span>
-                    <span>Clients</span>
-                  </div>
-                  <div class="sb-item">Clients</div>
-                  <div class="sb-item">Northstar</div>
-                  <div class="sb-item">Solstice</div>
-
-                  <div class="sb-section-head">
-                    <span class="sb-chev">▾</span>
-                    <span class="sb-gicon sb-gicon--green"></span>
-                    <span>Sites &amp; Themes</span>
-                  </div>
-                  <div class="sb-item sb-item--active">Northstar · Theme</div>
-                  <div class="sb-item">Solstice · Theme</div>
-
-                  <div class="sb-section-head sb-section-head--muted">
-                    <span class="sb-chev">▾</span>
-                    <span>Devices</span>
-                  </div>
-                  <div class="sb-item sb-item--vol"><span>Macintosh HD</span></div>
-                  <div class="sb-item sb-item--vol"><span>Studio NAS</span><span class="sb-eject">⏏</span></div>
-                </aside>
-
-                <!-- CENTER STAGE: Live Component-Switching View Deck (Columns -> List -> Dual Pane) -->
-                <div class="layer-3d layer-center" id="layer-center">
-                  <!-- MODE A: Miller Columns -->
-                  <div class="view-pane view-columns is-visible" id="view-columns">
-                    <div class="mcol">
-                      <div class="mcol-head"><span>themes</span><span class="mcol-count">4</span></div>
-                      <div class="mrow"><span class="mf"></span><span>atelier-core</span><span class="marr">&rsaquo;</span></div>
-                      <div class="mrow mrow--sel"><span class="mf"></span><span>northstar-theme</span><span class="marr">&rsaquo;</span></div>
-                      <div class="mrow"><span class="mf"></span><span>twentytwentyfive</span><span class="marr">&rsaquo;</span></div>
-                      <div class="mrow"><span class="md"></span><span>index.php</span></div>
-                    </div>
-                    <div class="mcol">
-                      <div class="mcol-head"><span>northstar-theme</span><span class="mcol-count">14</span></div>
-                      <div class="mrow mrow--sel"><span class="mf"></span><span>assets</span><span class="mtag mtag--green"></span><span class="marr">&rsaquo;</span></div>
-                      <div class="mrow"><span class="mf"></span><span>css</span><span class="mtag mtag--cyan"></span><span class="marr">&rsaquo;</span></div>
-                      <div class="mrow"><span class="mf"></span><span>js</span><span class="marr">&rsaquo;</span></div>
-                      <div class="mrow"><span class="md"></span><span>functions.php</span><span class="mtag mtag--pink"></span></div>
-                      <div class="mrow"><span class="md"></span><span>style.css</span></div>
-                      <div class="mrow"><span class="md"></span><span>theme.json</span></div>
-                    </div>
-                    <div class="mcol">
-                      <div class="mcol-head"><span>assets</span><span class="mcol-count">9</span></div>
-                      <div class="mrow mrow--focus"><span class="mi"></span><span>hero-banner.png</span></div>
-                      <div class="mrow"><span class="mi"></span><span>hero-banner.webp</span></div>
-                      <div class="mrow"><span class="mi"></span><span>brand-mark.svg</span></div>
-                      <div class="mrow"><span class="md"></span><span>Geist.woff2</span></div>
-                      <div class="mrow"><span class="md"></span><span>tokens.css</span></div>
-                    </div>
-                  </div>
-
-                  <!-- MODE B: Custom List View -->
-                  <div class="view-pane view-list" id="view-list" aria-hidden="true">
-                    <div class="mlist-head">
-                      <span>Name</span>
-                      <span>Size</span>
-                      <span>Modified</span>
-                      <span>Tags</span>
-                      <span>Perms</span>
-                    </div>
-                    <div class="mlist-row mlist-row--focus">
-                      <span><i class="mi"></i>hero-banner.png</span>
-                      <span>1.2 MB</span>
-                      <span>Today, 10:25</span>
-                      <span><i class="mtag mtag--pink"></i>Hero</span>
-                      <span>0644</span>
-                    </div>
-                    <div class="mlist-row">
-                      <span><i class="mi"></i>hero-banner.webp</span>
-                      <span>184 KB</span>
-                      <span>Today, 10:26</span>
-                      <span><i class="mtag mtag--green"></i>Web</span>
-                      <span>0644</span>
-                    </div>
-                    <div class="mlist-row">
-                      <span><i class="mi"></i>brand-mark.svg</span>
-                      <span>6.4 KB</span>
-                      <span>Yesterday</span>
-                      <span><i class="mtag mtag--cyan"></i>Brand</span>
-                      <span>0644</span>
-                    </div>
-                    <div class="mlist-row">
-                      <span><i class="md"></i>functions.php</span>
-                      <span>18.2 KB</span>
-                      <span>Today, 09:40</span>
-                      <span><i class="mtag mtag--amber"></i>WP</span>
-                      <span>0644</span>
-                    </div>
-                    <div class="mlist-row">
-                      <span><i class="md"></i>style.css</span>
-                      <span>42.8 KB</span>
-                      <span>Today, 09:12</span>
-                      <span>None</span>
-                      <span>0644</span>
-                    </div>
-                  </div>
-
-                  <!-- MODE C: Dual Pane Sync & Split -->
-                  <div class="view-pane view-dual" id="view-dual" aria-hidden="true">
-                    <div class="dual-half">
-                      <div class="dual-bar"><span>LEFT · northstar-theme/assets</span><span class="dual-badge">ACTIVE</span></div>
-                      <div class="mrow mrow--focus"><span class="mi"></span><span>hero-banner.webp</span></div>
-                      <div class="mrow"><span class="mi"></span><span>brand-mark.svg</span></div>
-                      <div class="mrow"><span class="md"></span><span>style.css</span></div>
-                      <div class="mrow"><span class="md"></span><span>functions.php</span></div>
-                    </div>
-                    <div class="dual-half">
-                      <div class="dual-bar"><span>RIGHT · production-deploy/themes</span><span class="dual-badge dual-badge--dim">SYNC</span></div>
-                      <div class="mrow"><span class="mi"></span><span>hero-banner.png</span><span class="sync-pill">Newer</span></div>
-                      <div class="mrow"><span class="mi"></span><span>brand-mark.svg</span><span class="sync-pill sync-pill--ok">Same</span></div>
-                      <div class="mrow"><span class="md"></span><span>style.css</span><span class="sync-pill">Modified</span></div>
-                      <div class="mrow"><span class="md"></span><span>functions.php</span><span class="sync-pill sync-pill--ok">Same</span></div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- LAYER +3: Media Inspector + 3D Pop-Out Hex Swatches -->
-                <aside class="layer-3d layer-inspector" id="layer-inspector" aria-label="Media Inspector preview">
-                  <div class="insp-preview">
-                    <img src="/assets/inspector-preview.jpg" alt="Hero banner sample artwork" />
-                  </div>
-                  <div class="insp-title">hero-banner.png</div>
-                  <div class="insp-meta">1920 &times; 1080 px &middot; 16:9 &middot; Display P3</div>
-                  <div class="insp-swatches" id="insp-swatches">
-                    <div class="insp-swatch" data-swatch="0" style="--sw:#E63080"><span></span><em>E63080</em></div>
-                    <div class="insp-swatch" data-swatch="1" style="--sw:#15171C"><span></span><em>15171C</em></div>
-                    <div class="insp-swatch" data-swatch="2" style="--sw:#38BDF8"><span></span><em>38BDF8</em></div>
-                    <div class="insp-swatch" data-swatch="3" style="--sw:#34D399"><span></span><em>34D399</em></div>
-                    <div class="insp-swatch" data-swatch="4" style="--sw:#F59E0B"><span></span><em>F59E0B</em></div>
-                  </div>
-                  <div class="insp-actions">
-                    <span>Optimize WebP</span>
-                    <span>Copy Path</span>
-                  </div>
-                </aside>
+              <div class="shot-layer" data-shot="dual" role="tabpanel" id="shot-panel-dual" aria-labelledby="shot-tab-dual" hidden>
+                <img src="/assets/shots/2-dual-list.webp" alt="FinderBreck Dual Pane with expandable inline folders in List View on the left and Icon View thumbnails on the right" width="1440" height="860" loading="lazy" />
               </div>
 
-              <!-- Status Bar -->
-              <div class="mac-statusbar">
-                <span class="sb-led"></span>
-                <span>853.2 GB available</span>
-                <span class="sb-pill">main &middot; 3</span>
-                <span class="sb-pill">WP &middot; northstar</span>
-                <span class="sb-spacer"></span>
-                <kbd class="sb-key">⌘K</kbd>
+              <div class="shot-layer" data-shot="palette" role="tabpanel" id="shot-panel-palette" aria-labelledby="shot-tab-palette" hidden>
+                <img src="/assets/shots/3-terminal-palette.webp" alt="FinderBreck Command Palette and embedded zsh terminal shelf alongside the Markdown Inspector" width="1440" height="860" loading="lazy" />
               </div>
-            </div>
 
-            <!-- LAYER +4: Embedded zsh Terminal Shelf -->
-            <div class="layer-3d layer-terminal" id="layer-terminal" aria-hidden="true">
-              <div class="term-bar">
-                <span class="term-title">zsh &middot; ~/Sites/northstar/app/public/wp-content/themes/northstar-theme</span>
-                <span class="term-follow">Follow folder: Idle-safe</span>
+              <div class="shot-layer shot-layer--overlay" data-shot="views" role="tabpanel" id="shot-panel-views" aria-labelledby="shot-tab-views" hidden>
+                <img class="shot-backdrop" src="/assets/shots/2-dual-list.webp" alt="" aria-hidden="true" width="1440" height="860" loading="lazy" />
+                <img class="shot-float shot-float--hud" src="/assets/shots/5-view-options.webp" alt="FinderBreck View Options popover with Interface Zoom, Font, Text and Icon sliders, Spacing, and 20 List View columns" width="360" height="666" loading="lazy" />
               </div>
-              <div class="term-body">
-                <div><span class="t-prompt">northstar-theme %</span> git status -sb</div>
-                <div class="t-out">## main...origin/main</div>
-                <div class="t-mod">&nbsp;M assets/hero-banner.webp</div>
-                <div class="t-add">?? css/tactile-chrome.css</div>
-                <div><span class="t-prompt">northstar-theme %</span> <span class="t-cursor"></span></div>
-              </div>
-            </div>
-
-            <!-- LAYER +5: Floating Command Palette ⌘K -->
-            <div class="layer-3d layer-palette" id="layer-palette" aria-hidden="true">
-              <div class="pal-input">
-                <span class="pal-mag"></span>
-                <span>optimize webp</span>
-                <kbd>⌘K</kbd>
-              </div>
-              <div class="pal-rows">
-                <div class="pal-row pal-row--active"><strong>Optimize / Convert Images…</strong><span>WebP · AVIF · HEIC</span></div>
-                <div class="pal-row"><strong>Northstar · Theme</strong><span>~/Sites/northstar/…/northstar-theme</span></div>
-                <div class="pal-row"><strong>Copy Path: Relative to Project</strong><span>assets/hero-banner.png</span></div>
-              </div>
-            </div>
-
-            <!-- LAYER +6: Floating Quick Look + Inline Markdown Editor -->
-            <div class="layer-3d layer-quicklook" id="layer-quicklook" aria-hidden="true">
-              <div class="ql-stage-bar">
-                <div class="traffic-lights" aria-hidden="true">
-                  <span class="tl tl-r"></span>
-                  <span class="tl tl-y"></span>
-                  <span class="tl tl-g"></span>
-                </div>
-                <span class="ql-stage-title">README.md</span>
-                <span class="ql-stage-badge">Space</span>
-              </div>
-              <div class="ql-stage-mdbar">
-                <span>H1</span><span>H2</span><span>H3</span>
-                <i></i>
-                <span><strong>B</strong></span><span><em>I</em></span><span>&lt;/&gt;</span>
-                <i></i>
-                <span>•</span><span>☑</span><span>”</span><span>🔗</span>
-              </div>
-              <div class="ql-stage-body">
-                <div class="ql-stage-fm">---<br/>title: Northstar Launch Notes<br/>updated: 2026-12-24<br/>---</div>
-                <div class="ql-stage-h1"><em class="ql-syn"># </em>Release Checklist</div>
-                <div class="ql-stage-p">Select and copy clean plain text with <span class="ql-code">⌘C</span>, search inline with <span class="ql-code">⌘F</span>, or click <strong>Edit</strong> to format and save right inside Quick Look.</div>
-                <div class="ql-stage-li">☑ Native selectable Markdown &amp; code previews</div>
-                <div class="ql-stage-li">☑ Lossless live-styled editor with <span class="ql-code">⌘S</span> guarded Save</div>
-              </div>
-              <div class="ql-stage-foot">
-                <span class="ql-stage-meta">Editing · Markdown Document · 1.4 KB</span>
-                <div class="ql-stage-controls">
-                  <span class="ql-stage-seg"><em>Formatted</em><span>Raw</span></span>
-                  <span class="ql-stage-btn">Cancel</span>
-                  <span class="ql-stage-btn ql-stage-btn--save">Save</span>
-                </div>
-              </div>
-            </div>
-
             </div>
           </div>
         </div>
 
-        <!-- Clean Caption Bar Below Stage (Direct A -> B Switch, No Scroll Hijack) -->
-        <div class="stage-caption" id="stage-caption" aria-live="polite">
-          <div class="stage-caption-copy">
-            <span class="act-eyebrow" id="stage-eyebrow">Native macOS Architecture</span>
-            <h2 id="stage-heading">Everything in reach, nothing in your way.</h2>
-            <p id="stage-body">Physical folder tabs, collapsible favorite groups, selectable Quick Look with inline Markdown editing, an embedded zsh terminal, and a zero-flicker Media Inspector.</p>
-          </div>
-          <div class="stage-caption-right">
-            <div class="feature-chips" id="stage-chips">
-              <span>SwiftUI &amp; AppKit</span>
-              <span>6 ms Selection</span>
-              <span>Default File Browser</span>
-            </div>
-            <div class="live-mode-strip" id="live-mode-strip" hidden>
-              <button type="button" data-mode="columns" class="is-on">⌘3 Columns</button>
-              <button type="button" data-mode="list">⌘2 List</button>
-              <button type="button" data-mode="dual">⇧⌘D Dual Pane</button>
-            </div>
-          </div>
+        <!-- Tactile 5-Chapter Dock -->
+        <div class="showcase-dock" id="showcase-dock" role="tablist" aria-label="App screenshots">
+          <button type="button" class="dock-btn" role="tab" id="shot-tab-columns" aria-controls="shot-panel-columns" data-shot="columns" aria-selected="true">
+            <strong>Columns &amp; Inspector</strong>
+            <span>Tabs · Swatches · ⌘3</span>
+          </button>
+          <button type="button" class="dock-btn" role="tab" id="shot-tab-quicklook" aria-controls="shot-panel-quicklook" data-shot="quicklook" aria-selected="false">
+            <strong>Quick Look &amp; Edit</strong>
+            <span>Space · Markdown · ⌘S</span>
+          </button>
+          <button type="button" class="dock-btn" role="tab" id="shot-tab-dual" aria-controls="shot-panel-dual" data-shot="dual" aria-selected="false">
+            <strong>Dual Pane &amp; List</strong>
+            <span>Expandable · ⇧⌘D</span>
+          </button>
+          <button type="button" class="dock-btn" role="tab" id="shot-tab-palette" aria-controls="shot-panel-palette" data-shot="palette" aria-selected="false">
+            <strong>Terminal &amp; ⌘K</strong>
+            <span>zsh Shelf · Jump To</span>
+          </button>
+          <button type="button" class="dock-btn" role="tab" id="shot-tab-views" aria-controls="shot-panel-views" data-shot="views" aria-selected="false">
+            <strong>View Options</strong>
+            <span>⌘J · Zoom · 20 Cols</span>
+          </button>
         </div>
+
+        <p class="showcase-caption" id="showcase-caption" aria-live="polite">
+          Physical folder tabs, custom Favorites groups, 3-column navigation, and a zero-flicker Media Inspector with one-click #HEX swatches and Copy&nbsp;Path.
+        </p>
       </div>
     </section>
 
@@ -688,7 +420,6 @@ Copy clean text with `⌘C`, search with `⌘F`, or edit inline.
     </div>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>
