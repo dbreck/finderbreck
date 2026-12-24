@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>FinderBreck: Precision File Browser for macOS</title>
-  <meta name="description" content="A fast, native macOS file browser built in SwiftUI and AppKit. Physical folder tabs, collapsible favorite groups, criteria Find Files, embedded zsh terminal, and design-dev tools." />
+  <meta name="description" content="A fast, native macOS file browser built in SwiftUI and AppKit. Physical folder tabs, selectable Quick Look with inline Markdown editor, View Options zoom, collapsible favorite groups, embedded zsh terminal, and one-switch default file browser support." />
   <meta property="og:title" content="FinderBreck for macOS" />
-  <meta property="og:description" content="Native macOS speed, physical folder tabs, collapsible favorite groups, and design-dev tools in one quiet app." />
+  <meta property="og:description" content="Native macOS speed, physical folder tabs, Quick Look Markdown editor, View Options zoom, and design-dev tools in one quiet app." />
   <meta property="og:image" content="https://finderbreck.app/assets/hero-showcase.jpg" />
   <meta property="og:url" content="https://finderbreck.app" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
@@ -376,10 +376,10 @@
           <article class="feature-card feature-card--right" data-act="1">
             <span class="act-eyebrow">Favorites &amp; Groups</span>
             <h2>Every client folder, one click away.</h2>
-            <p>Build manual collapsible groups with custom icons and color dots, deep-link nested theme folders under clean labels, or import your Path Finder sidebar in a single click.</p>
+            <p>Build collapsible groups with a curated icon and emoji catalog, custom color dots, symlink-safe folder navigation, or import your Path Finder sidebar in one click.</p>
             <div class="feature-chips">
-              <span>Collapsible Groups</span>
-              <span>Custom Icons</span>
+              <span>Icon &amp; Emoji Catalog</span>
+              <span>Linked Folders</span>
               <span>Path Finder Import</span>
             </div>
           </article>
@@ -400,7 +400,7 @@
           <article class="feature-card feature-card--left" data-act="3">
             <span class="act-eyebrow">Adaptive Views</span>
             <h2>Columns, List, and Dual Pane on demand.</h2>
-            <p>Resize Miller columns smoothly at 120fps, toggle List columns right from the table header, and split into Dual Pane whenever you need to move or sync folders.</p>
+            <p>Native AppKit views select in 6 ms on 4,000+ files. Expand folders inline in List View across 20 sortable columns, zoom the UI with ⌘J, and split Dual Pane side-by-side or stacked.</p>
             <div class="live-mode-strip" id="live-mode-strip">
               <button type="button" data-mode="columns" class="is-on">⌘3 Columns</button>
               <button type="button" data-mode="list">⌘2 List</button>
@@ -446,16 +446,67 @@
 
         <div class="folder-deck-wrap">
           <div class="tab-trough" role="tablist" aria-label="Built-in tools">
-            <button type="button" class="phys-tab" role="tab" id="tab-inspector" aria-controls="panel-inspector" aria-selected="true">Media Inspector</button>
-            <button type="button" class="phys-tab" role="tab" id="tab-images" aria-controls="panel-images" aria-selected="false">Image Optimizer</button>
+            <button type="button" class="phys-tab" role="tab" id="tab-quicklook" aria-controls="panel-quicklook" aria-selected="true">Quick Look</button>
+            <button type="button" class="phys-tab" role="tab" id="tab-inspector" aria-controls="panel-inspector" aria-selected="false">Inspector</button>
+            <button type="button" class="phys-tab" role="tab" id="tab-images" aria-controls="panel-images" aria-selected="false">Images</button>
             <button type="button" class="phys-tab" role="tab" id="tab-paths" aria-controls="panel-paths" aria-selected="false">Copy Path</button>
+            <button type="button" class="phys-tab" role="tab" id="tab-views" aria-controls="panel-views" aria-selected="false">Views &amp; Zoom</button>
             <button type="button" class="phys-tab" role="tab" id="tab-find" aria-controls="panel-find" aria-selected="false">Find Files</button>
-            <button type="button" class="phys-tab" role="tab" id="tab-gitwp" aria-controls="panel-gitwp" aria-selected="false">Git &amp; WordPress</button>
-            <button type="button" class="phys-tab" role="tab" id="tab-sync" aria-controls="panel-sync" aria-selected="false">Sync &amp; Analysis</button>
+            <button type="button" class="phys-tab" role="tab" id="tab-gitwp" aria-controls="panel-gitwp" aria-selected="false">Git &amp; WP</button>
+            <button type="button" class="phys-tab" role="tab" id="tab-sync" aria-controls="panel-sync" aria-selected="false">Sync &amp; Tools</button>
           </div>
 
           <div class="tab-panel-stage">
-            <div class="tab-panel" role="tabpanel" id="panel-inspector" aria-labelledby="tab-inspector">
+            <div class="tab-panel" role="tabpanel" id="panel-quicklook" aria-labelledby="tab-quicklook">
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>Selectable Quick Look &amp; Inline Markdown Editor</h3>
+                  <p>Press Spacebar on any Markdown, config, or source file to select text, search with ⌘F, copy clean plain text, or click Edit to modify and save right inside Quick Look.</p>
+                  <ul class="spec-list">
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Toggle Formatted and Raw Markdown views with YAML frontmatter, tables, checklists, and code blocks</span></li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Click Edit to turn Quick Look into an inline editor with Save (⌘S), guarded conflict checks, and Undo</span></li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Formatted Markdown editing adds a live-styled toolbar (H1–H3, ⌘B, ⌘I, lists, code, ⌘K links) without losing source syntax</span></li>
+                  </ul>
+                </div>
+                <div class="ql-demo" id="ql-demo">
+                  <div class="ql-demo-head">
+                    <span class="ql-demo-name">README.md</span>
+                    <div class="ql-demo-seg" role="group" aria-label="Quick Look preview mode">
+                      <button type="button" class="is-on" data-ql-mode="formatted">Formatted</button>
+                      <button type="button" data-ql-mode="raw">Raw</button>
+                    </div>
+                  </div>
+                  <div class="ql-demo-toolbar" id="ql-demo-toolbar" hidden>
+                    <span>H1</span><span>H2</span><span>H3</span>
+                    <i></i>
+                    <span><strong>B</strong></span><span><em>I</em></span><span>&lt;/&gt;</span>
+                    <i></i>
+                    <span>•</span><span>☑</span><span>”</span><span>🔗</span>
+                  </div>
+                  <div class="ql-demo-body" id="ql-demo-formatted">
+                    <div class="ql-md-h1">Launch Notes</div>
+                    <p class="ql-md-p">Copy clean text with <code>⌘C</code>, search with <code>⌘F</code>, or edit inline.</p>
+                    <div class="ql-md-li">☑ Selectable text &amp; Markdown preview</div>
+                    <div class="ql-md-li">☑ Live-styled editor with <code>⌘S</code> Save</div>
+                  </div>
+                  <pre class="ql-demo-body ql-demo-raw" id="ql-demo-raw" hidden># Launch Notes
+
+Copy clean text with `⌘C`, search with `⌘F`, or edit inline.
+
+- [x] Selectable text &amp; Markdown preview
+- [x] Live-styled editor with `⌘S` Save</pre>
+                  <div class="ql-demo-foot">
+                    <span class="ql-demo-meta" id="ql-demo-meta">Markdown · 184 bytes</span>
+                    <div class="ql-demo-actions">
+                      <button type="button" class="ql-demo-btn" id="ql-demo-copy">Copy</button>
+                      <button type="button" class="ql-demo-btn ql-demo-btn--accent" id="ql-demo-edit">Edit</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-inspector" aria-labelledby="tab-inspector" hidden>
               <div class="tab-panel-grid">
                 <div>
                   <h3>Visual Media, Font &amp; Code Inspector</h3>
@@ -501,18 +552,38 @@
             <div class="tab-panel" role="tabpanel" id="panel-paths" aria-labelledby="tab-paths" hidden>
               <div class="tab-panel-grid">
                 <div>
-                  <h3>Ten Path Formats, One Click</h3>
+                  <h3>Eleven Path Formats, One Click</h3>
                   <p>Copy selected files or directories in the exact syntax your terminal, editor, stylesheet, or markdown document expects.</p>
                   <ul class="spec-list">
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>POSIX, Shell-Escaped, Tilde (~/), file:// URL, Filename, and Stem</span></li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>POSIX, Terminal backslash-escaped, Shell-Escaped, Tilde (~/), file:// URL, Filename, and Stem</span></li>
                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Relative to nearest Git or project root, Markdown link, HTML tag, and CSS url()</span></li>
                   </ul>
                 </div>
                 <div class="spec-plate">
-                  <div class="plate-row"><strong>Shell Escaped</strong><span>'/Users/dev/my site/hero.png'</span></div>
+                  <div class="plate-row"><strong>Terminal</strong><span>/Users/dev/my\ site/hero.png</span></div>
                   <div class="plate-row"><strong>Relative</strong><span>assets/hero.png</span></div>
                   <div class="plate-row"><strong>HTML</strong><span>&lt;img src="assets/hero.png" /&gt;</span></div>
                   <div class="plate-row"><strong>CSS</strong><span>url('./assets/hero.png')</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" role="tabpanel" id="panel-views" aria-labelledby="tab-views" hidden>
+              <div class="tab-panel-grid">
+                <div>
+                  <h3>View Options, Interface Zoom &amp; Default Browser</h3>
+                  <p>Dial in typography, density, and zoom per folder, expand subfolders inline in List View, or make FinderBreck your system-wide default file browser with a single switch.</p>
+                  <ul class="spec-list">
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Press ⌘J for View Options: live zoom (⌘+/⌘−/⌘0), custom font, icon/text sizes, spacing, and per-folder memory</span></li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>List View supports inline expandable folders, grouped sections, and 20 sortable columns; Dual Pane switches Side-by-Side or Stacked</span></li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>One-switch Default File Browser (NSFileViewer) catches “Show in Finder” and folder opens from other apps in a single window</span></li>
+                  </ul>
+                </div>
+                <div class="spec-plate">
+                  <div class="plate-row"><strong>View Options</strong><span>⌘J · Font · Size · Spacing · Zoom</span></div>
+                  <div class="plate-row"><strong>List View</strong><span>Inline Folders · 20 Sortable Columns</span></div>
+                  <div class="plate-row"><strong>Dual Pane</strong><span>Side by Side · Stacked Vertically</span></div>
+                  <div class="plate-row"><strong>System</strong><span>One-Switch Default File Browser</span></div>
                 </div>
               </div>
             </div>
@@ -588,19 +659,19 @@
 
         <div class="stat-grid">
           <div class="stat-tile">
-            <div class="stat-num">0.0%</div>
-            <div class="stat-title">Idle CPU</div>
-            <p>Lazy workspace initialization with off-main-actor directory listings and watchers.</p>
+            <div class="stat-num">6 ms</div>
+            <div class="stat-title">4,000-File Selection</div>
+            <p>Native AppKit List, Column, and Icon views stay instant on massive folders with 0.0% idle CPU.</p>
           </div>
           <div class="stat-tile">
-            <div class="stat-num">117</div>
+            <div class="stat-num">173</div>
             <div class="stat-title">Automated Tests</div>
-            <p>Core engine, transfer journal, guarded Undo, archives, Git, tags, and search verified on every build.</p>
+            <p>Core engine, guarded Undo, Quick Look Markdown editor, archives, Git, and live window flows verified on every build.</p>
           </div>
           <div class="stat-tile">
-            <div class="stat-num">10</div>
+            <div class="stat-num">11</div>
             <div class="stat-title">Copy Path Formats</div>
-            <p>POSIX, shell-escaped, tilde, file URL, project-relative, filename, stem, Markdown, HTML, and CSS.</p>
+            <p>POSIX, Terminal, shell-escaped, tilde, file URL, project-relative, filename, stem, Markdown, HTML, and CSS.</p>
           </div>
           <div class="stat-tile">
             <div class="stat-num">6</div>
@@ -620,12 +691,16 @@
         </div>
 
         <div class="keycap-tray">
+          <div class="keycap-card"><span>Quick Look &amp; Edit</span><kbd class="keycap">Space</kbd></div>
           <div class="keycap-card"><span>Command Palette</span><kbd class="keycap">⌘K</kbd></div>
-          <div class="keycap-card"><span>Find Files</span><kbd class="keycap">⌘F</kbd></div>
+          <div class="keycap-card"><span>Find Files / In Preview</span><kbd class="keycap">⌘F</kbd></div>
+          <div class="keycap-card"><span>View Options</span><kbd class="keycap">⌘J</kbd></div>
+          <div class="keycap-card"><span>Interface Zoom</span><kbd class="keycap">⌘+ ⌘− ⌘0</kbd></div>
           <div class="keycap-card"><span>Filter Folder</span><kbd class="keycap">⌥⌘F</kbd></div>
           <div class="keycap-card"><span>Terminal Shelf</span><kbd class="keycap">⌥⌘J</kbd></div>
           <div class="keycap-card"><span>Icons / List / Cols</span><kbd class="keycap">⌘1 2 3</kbd></div>
           <div class="keycap-card"><span>Dual Pane</span><kbd class="keycap">⇧⌘D</kbd></div>
+          <div class="keycap-card"><span>Save Inline Edit</span><kbd class="keycap">⌘S</kbd></div>
           <div class="keycap-card"><span>Copy / Paste / Undo</span><kbd class="keycap">⌘C ⌘V ⌘Z</kbd></div>
           <div class="keycap-card"><span>Trash / Delete Now</span><kbd class="keycap">⌘⌫ ⌥⌘⌫</kbd></div>
         </div>
@@ -637,8 +712,9 @@
       <div class="container">
         <div class="download-band">
           <div>
+            <span class="release-badge">v0.1.12 · Universal macOS 14+ · Signed &amp; Notarized</span>
             <h2>Ready when you are.</h2>
-            <p>Universal macOS 14+ build signed with an Apple Developer ID certificate and notarized by Apple. Open source on GitHub.</p>
+            <p>Universal Apple Silicon &amp; Intel build signed with an Apple Developer ID certificate, notarized by Apple, and open source on GitHub.</p>
             <div class="download-actions">
               <a class="btn btn-primary" href="/download">Download DMG</a>
               <a class="btn btn-ghost" href="/download/zip">Download ZIP</a>
@@ -652,6 +728,7 @@
               <li>Open <code>FinderBreck.dmg</code> and drag <strong>FinderBreck</strong> into <strong>Applications</strong>.</li>
               <li>Signed with an Apple Developer ID certificate and notarized by Apple for clean first launch.</li>
               <li>Grant <strong>Full Disk Access</strong> in Privacy &amp; Security for seamless Desktop, Documents, and Downloads browsing.</li>
+              <li>Optionally enable <strong>Use as Default File Browser</strong> in <strong>Settings → General</strong> so “Show in Finder” opens in FinderBreck.</li>
             </ol>
           </div>
         </div>

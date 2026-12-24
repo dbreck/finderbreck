@@ -51,6 +51,61 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Interactive Quick Look Formatted / Raw & Edit / Save demo card
+  const qlDemo = document.getElementById("ql-demo");
+  if (qlDemo) {
+    const qlModeBtns = Array.from(qlDemo.querySelectorAll("[data-ql-mode]"));
+    const qlFormatted = document.getElementById("ql-demo-formatted");
+    const qlRaw = document.getElementById("ql-demo-raw");
+    const qlToolbar = document.getElementById("ql-demo-toolbar");
+    const qlMeta = document.getElementById("ql-demo-meta");
+    const qlCopy = document.getElementById("ql-demo-copy");
+    const qlEdit = document.getElementById("ql-demo-edit");
+    let qlMode = "formatted";
+    let qlEditing = false;
+
+    function syncQLDemo() {
+      qlModeBtns.forEach((b) => b.classList.toggle("is-on", b.dataset.qlMode === qlMode));
+      if (qlFormatted) qlFormatted.hidden = qlMode !== "formatted";
+      if (qlRaw) qlRaw.hidden = qlMode !== "raw";
+      if (qlToolbar) qlToolbar.hidden = !(qlEditing && qlMode === "formatted");
+      if (qlEdit) {
+        qlEdit.textContent = qlEditing ? "Save" : "Edit";
+        qlEdit.classList.toggle("is-saving", qlEditing);
+      }
+      if (qlMeta) {
+        qlMeta.textContent = qlEditing ? "Editing · Markdown · 184 bytes" : "Markdown · 184 bytes";
+      }
+    }
+
+    qlModeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        qlMode = btn.dataset.qlMode || "formatted";
+        syncQLDemo();
+      });
+    });
+
+    qlEdit?.addEventListener("click", () => {
+      qlEditing = !qlEditing;
+      syncQLDemo();
+      if (!qlEditing && qlMeta) {
+        qlMeta.textContent = "Saved · Markdown · 184 bytes";
+        window.setTimeout(() => {
+          if (!qlEditing && qlMeta) qlMeta.textContent = "Markdown · 184 bytes";
+        }, 1400);
+      }
+    });
+
+    qlCopy?.addEventListener("click", async () => {
+      const text = qlRaw?.textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch { /* ignore clipboard permission errors */ }
+      qlCopy.textContent = "Copied";
+      window.setTimeout(() => { qlCopy.textContent = "Copy"; }, 1200);
+    });
+  }
+
   // ============================================================
   // 2. CONTINUOUS SILKY GSAP 3D FEATURE STAGE & GLOWING ICON RAIL
   // ============================================================
