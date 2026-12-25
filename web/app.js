@@ -1,18 +1,142 @@
 (() => {
   'use strict';
 
-  /* =======================================================
-     1. Piece 4: Interactive Quick Look Markdown Workbench
-     ======================================================= */
-  const SAMPLE_MD = `## Release Checklist (v0.1.12)
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-Press **Space** on any Markdown file to select text, copy cleanly, or switch straight into inline editing.
+  /* =======================================================
+     1. Mobile Navigation Drawer
+     ======================================================= */
+  const menuToggle = document.querySelector('[data-menu-toggle]');
+  const mobileMenu = document.getElementById('mobile-menu');
+  if (menuToggle && mobileMenu) {
+    menuToggle.addEventListener('click', () => {
+      const open = mobileMenu.hidden;
+      mobileMenu.hidden = !open;
+      menuToggle.setAttribute('aria-expanded', String(open));
+    });
+    mobileMenu.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => {
+        mobileMenu.hidden = true;
+        menuToggle.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+
+  /* =======================================================
+     2. Hero 5-Mode Interactive Stage + Sliding Pink Pill
+     ======================================================= */
+  const HERO_CAPTIONS = [
+    'Press <kbd>⌘K</kbd> for the Command Palette or <kbd>⌃`</kbd> for an embedded zsh terminal that tracks your active folder.',
+    'Navigate deeply nested folders in Miller Columns with live pixel dimensions, EXIF, and extracted color swatches pinned on the right.',
+    'Split any tab into two independent panes with <kbd>⌥⌘P</kbd> to copy, compare, or run FolderSync side by side.',
+    'Press <kbd>Space</kbd> on any Markdown file to select text, toggle Formatted/Raw, or click Edit to format and save in place.',
+    'Press <kbd>⌘J</kbd> to tune list columns, icon size, preview width, and folder-first sorting independently per view mode.'
+  ];
+
+  const heroTabWrap = document.querySelector('[data-hero-tabs]');
+  const heroIndicator = document.querySelector('[data-hero-indicator]');
+  const heroTabs = Array.from(document.querySelectorAll('[data-hero-idx]'));
+  const heroShots = Array.from(document.querySelectorAll('[data-hero-shot]'));
+  const heroCaption = document.querySelector('[data-hero-caption]');
+  let activeHeroIdx = 0;
+
+  function positionIndicator(tabEl) {
+    if (!heroIndicator || !heroTabWrap || !tabEl) return;
+    heroIndicator.style.width = `${tabEl.offsetWidth}px`;
+    heroIndicator.style.transform = `translateX(${tabEl.offsetLeft - 5}px)`;
+  }
+
+  function selectHeroMode(idx) {
+    activeHeroIdx = idx;
+    heroTabs.forEach((btn, i) => {
+      const active = i === idx;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+      if (active) positionIndicator(btn);
+    });
+    heroShots.forEach((img, i) => {
+      img.classList.toggle('is-visible', i === idx);
+    });
+    if (heroCaption) {
+      heroCaption.innerHTML = HERO_CAPTIONS[idx] || HERO_CAPTIONS[0];
+    }
+  }
+
+  if (heroTabs.length) {
+    heroTabs.forEach((btn, idx) => {
+      btn.addEventListener('click', () => selectHeroMode(idx));
+    });
+    window.addEventListener('resize', () => positionIndicator(heroTabs[activeHeroIdx]));
+    requestAnimationFrame(() => positionIndicator(heroTabs[0]));
+
+    // Keys 1-5 switch hero view when not typing in an input/textarea
+    window.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const num = Number(e.key);
+      if (num >= 1 && num <= heroTabs.length) {
+        selectHeroMode(num - 1);
+      }
+    });
+  }
+
+  // Subtle pointer-reactive specular light + gentle optical tilt on hero stage
+  const tiltStage = document.querySelector('[data-tilt-stage]');
+  if (tiltStage && !reducedMotion && window.matchMedia('(hover: hover)').matches) {
+    tiltStage.addEventListener('pointermove', (e) => {
+      const rect = tiltStage.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      tiltStage.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+      tiltStage.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+      const rx = (0.5 - py) * 3.2;
+      const ry = (px - 0.5) * 3.2;
+      tiltStage.style.transform = `perspective(1400px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    });
+    tiltStage.addEventListener('pointerleave', () => {
+      tiltStage.style.transform = '';
+    });
+  }
+
+  /* =======================================================
+     3. Chapter 2: Draggable Dual-Pane vs Columns Curtain
+     ======================================================= */
+  const compareViewport = document.querySelector('[data-compare-viewport]');
+  const compareRange = document.querySelector('[data-compare-range]');
+  const compareReadout = document.querySelector('[data-compare-readout]');
+  const comparePresets = Array.from(document.querySelectorAll('[data-compare-preset]'));
+
+  function setCompareSplit(pct) {
+    const val = Math.max(5, Math.min(95, Number(pct) || 50));
+    if (compareViewport) compareViewport.style.setProperty('--split', `${val}%`);
+    if (compareRange) compareRange.value = String(val);
+    if (compareReadout) compareReadout.textContent = `${val}% Dual Pane · ${100 - val}% Columns`;
+    comparePresets.forEach((btn) => {
+      const target = Number(btn.dataset.comparePreset);
+      btn.classList.toggle('is-active', Math.abs(target - val) <= 3);
+    });
+  }
+
+  if (compareRange) {
+    compareRange.addEventListener('input', () => setCompareSplit(compareRange.value));
+    comparePresets.forEach((btn) => {
+      btn.addEventListener('click', () => setCompareSplit(btn.dataset.comparePreset));
+    });
+    setCompareSplit(50);
+  }
+
+  /* =======================================================
+     4. Chapter 3: Interactive Quick Look Markdown Workbench
+     ======================================================= */
+  const SAMPLE_MD = `## Release Notes — v0.1.12
+
+Press **Space** on any Markdown file to select text, copy cleanly, or flip straight into inline editing.
 
 ### What shipped
 - Selectable \`Formatted\` and \`Raw\` Quick Look modes
-- Inline **Edit** button that flips to **Save** with \`⌘S\`
-- Markdown toolbar for headings, bold, italic, code, checklists, and links
-- [x] FileStamp check refuses to overwrite external disk changes`;
+- One-click **Edit** button that turns into **Save** (\`⌘S\`)
+- Markdown formatting bar for headings, bold, italic, code, checklists, and links
+- [x] FileStamp check refuses to overwrite external changes on disk`;
 
   const qlRoot = document.querySelector('[data-ql-demo]');
   if (qlRoot) {
@@ -24,19 +148,18 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
     const toggleBtn = qlRoot.querySelector('[data-ql-toggle-edit]');
     const modeBtns = Array.from(qlRoot.querySelectorAll('[data-ql-mode]'));
     const mdBtns = Array.from(qlRoot.querySelectorAll('[data-md-action]'));
-    const resetBtn = document.querySelector('[data-ql-reset]');
-    const statusEl = document.querySelector('[data-ql-status]');
+    const conflictBtn = qlRoot.querySelector('[data-ql-conflict]');
+    const resetBtn = qlRoot.querySelector('[data-ql-reset]');
+    const statusEl = qlRoot.querySelector('[data-ql-status]');
 
     let savedText = SAMPLE_MD;
     let draftText = SAMPLE_MD;
     let mode = 'formatted';
     let editing = false;
+    let diskConflict = false;
 
     function escapeHtml(str) {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     function inlineMd(str) {
@@ -51,51 +174,41 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
       const lines = md.split('\n');
       let html = '';
       let inList = false;
-
-      const closeList = () => {
-        if (inList) {
-          html += '</ul>';
-          inList = false;
-        }
-      };
+      const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
 
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          closeList();
-          continue;
-        }
-        if (trimmed.startsWith('### ')) {
-          closeList();
-          html += `<h3>${inlineMd(trimmed.slice(4))}</h3>`;
-        } else if (trimmed.startsWith('## ')) {
-          closeList();
-          html += `<h2>${inlineMd(trimmed.slice(3))}</h2>`;
-        } else if (/^- \[( |x|X)\] /.test(trimmed)) {
+        const t = line.trim();
+        if (!t) { closeList(); continue; }
+        if (t.startsWith('### ')) { closeList(); html += `<h3>${inlineMd(t.slice(4))}</h3>`; }
+        else if (t.startsWith('## ')) { closeList(); html += `<h2>${inlineMd(t.slice(3))}</h2>`; }
+        else if (/^- \[( |x|X)\] /.test(t)) {
           if (!inList) { html += '<ul>'; inList = true; }
-          const checked = trimmed[3].toLowerCase() === 'x';
-          html += `<li>${checked ? '☑' : '☐'} ${inlineMd(trimmed.slice(6))}</li>`;
-        } else if (trimmed.startsWith('- ')) {
+          html += `<li>${t[3].toLowerCase() === 'x' ? '☑' : '☐'} ${inlineMd(t.slice(6))}</li>`;
+        } else if (t.startsWith('- ')) {
           if (!inList) { html += '<ul>'; inList = true; }
-          html += `<li>${inlineMd(trimmed.slice(2))}</li>`;
+          html += `<li>${inlineMd(t.slice(2))}</li>`;
         } else {
           closeList();
-          html += `<p>${inlineMd(trimmed)}</p>`;
+          html += `<p>${inlineMd(t)}</p>`;
         }
       }
       closeList();
       return html;
     }
 
-    function syncView() {
-      const isDirty = draftText !== savedText;
-      dirtyEl.hidden = !isDirty;
+    function setStatus(msg, tone = '') {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.className = `ql-status-msg${tone ? ` is-${tone}` : ''}`;
+    }
 
-      for (const btn of modeBtns) {
+    function syncQuickLook() {
+      dirtyEl.hidden = draftText === savedText;
+      modeBtns.forEach((btn) => {
         const active = btn.dataset.qlMode === mode;
         btn.classList.toggle('is-active', active);
         btn.setAttribute('aria-pressed', String(active));
-      }
+      });
 
       if (editing) {
         formattedEl.hidden = true;
@@ -118,12 +231,12 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
       }
     }
 
-    for (const btn of modeBtns) {
+    modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         mode = btn.dataset.qlMode;
-        syncView();
+        syncQuickLook();
       });
-    }
+    });
 
     editorEl.addEventListener('input', () => {
       draftText = editorEl.value;
@@ -134,19 +247,21 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
       if (!editing) {
         editing = true;
         draftText = savedText;
-        syncView();
+        syncQuickLook();
         editorEl.focus();
-        if (statusEl) statusEl.textContent = 'Editing sample — use formatting buttons or type, then click Save.';
+        setStatus('Editing live — use the Markdown bar or type, then click Save.');
+      } else if (diskConflict) {
+        setStatus('Write blocked: FileStamp mismatch (file changed on disk). Draft preserved—click Reset to sync.', 'warn');
       } else {
         savedText = editorEl.value;
         draftText = savedText;
         editing = false;
-        syncView();
-        if (statusEl) statusEl.textContent = 'Saved to sample preview.';
+        syncQuickLook();
+        setStatus('Stamp verified (inode 48291). Atomic save succeeded.', 'ok');
       }
     });
 
-    for (const btn of mdBtns) {
+    mdBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = btn.dataset.mdAction;
         const start = editorEl.selectionStart;
@@ -168,35 +283,44 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
         editorEl.setSelectionRange(start + insert.length, start + insert.length);
         dirtyEl.hidden = draftText === savedText;
       });
-    }
+    });
 
     copyBtn.addEventListener('click', async () => {
       const text = editing ? editorEl.value : savedText;
       try {
         await navigator.clipboard.writeText(text);
         copyBtn.textContent = 'Copied';
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1300);
       } catch {
-        if (statusEl) statusEl.textContent = 'Select text inside the preview to copy.';
+        setStatus('Select text inside the preview to copy.');
       }
     });
 
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        savedText = SAMPLE_MD;
-        draftText = SAMPLE_MD;
-        editing = false;
-        mode = 'formatted';
-        syncView();
-        if (statusEl) statusEl.textContent = 'Sample reset to original README.md.';
-      });
-    }
+    conflictBtn.addEventListener('click', () => {
+      diskConflict = true;
+      if (!editing) {
+        editing = true;
+        draftText = savedText;
+        syncQuickLook();
+      }
+      setStatus('Simulated external edit on disk (mtime +4s). Now click Save to test the FileStamp guard.', 'warn');
+    });
 
-    syncView();
+    resetBtn.addEventListener('click', () => {
+      savedText = SAMPLE_MD;
+      draftText = SAMPLE_MD;
+      editing = false;
+      diskConflict = false;
+      mode = 'formatted';
+      syncQuickLook();
+      setStatus('Synced with disk — sample reset to README.md.', 'ok');
+    });
+
+    syncQuickLook();
   }
 
   /* =======================================================
-     2. Piece 3: 11 Copy Path Formats + Media Swatches
+     5. Chapter 4: Bento Interactions (Copy Path, Swatches, Palette, Glow)
      ======================================================= */
   const PATH_FORMATS = [
     ['POSIX', '/Users/danny/Projects/northstar-theme/README.md'],
@@ -234,135 +358,105 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
     });
     pathOutput.textContent = PATH_FORMATS[0][1];
 
-    if (pathCopy) {
-      pathCopy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(PATH_FORMATS[activePathIdx][1]);
-          pathCopy.textContent = 'Copied';
-          setTimeout(() => { pathCopy.textContent = 'Copy'; }, 1300);
-        } catch {
-          pathCopy.textContent = 'Select path';
-        }
-      });
-    }
+    pathCopy?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(PATH_FORMATS[activePathIdx][1]);
+        pathCopy.textContent = 'Copied';
+        setTimeout(() => { pathCopy.textContent = 'Copy'; }, 1200);
+      } catch {
+        pathCopy.textContent = 'Select';
+      }
+    });
   }
 
-  const swatches = document.querySelectorAll('[data-swatches] .swatch-chip');
+  // Swatches
   const swatchStatus = document.querySelector('[data-swatch-status]');
-  for (const sw of swatches) {
-    sw.addEventListener('click', async () => {
-      const hex = sw.dataset.hex;
+  document.querySelectorAll('[data-swatches] .swatch-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const hex = btn.dataset.hex;
       try {
         await navigator.clipboard.writeText(hex);
-        if (swatchStatus) swatchStatus.textContent = `Copied ${hex} to clipboard.`;
+        if (swatchStatus) swatchStatus.textContent = `Copied ${hex} to clipboard`;
       } catch {
-        if (swatchStatus) swatchStatus.textContent = `Selected ${hex}.`;
+        if (swatchStatus) swatchStatus.textContent = `Selected ${hex}`;
       }
     });
-  }
+  });
 
-  /* =======================================================
-     3. Piece 6: External File Edit Guard (FileStamp demo)
-     ======================================================= */
-  const guardRoot = document.querySelector('[data-guard-demo]');
-  if (guardRoot) {
-    const stateEl = guardRoot.querySelector('[data-guard-state]');
-    const logEl = guardRoot.querySelector('[data-guard-log]');
-    const touchBtn = guardRoot.querySelector('[data-guard-touch]');
-    const saveBtn = guardRoot.querySelector('[data-guard-save]');
-    const reloadBtn = guardRoot.querySelector('[data-guard-reload]');
-
-    let externalChanged = false;
-
-    touchBtn.addEventListener('click', () => {
-      externalChanged = true;
-      stateEl.textContent = 'Disk file changed externally (mtime +4s · 1,468 bytes). Your Quick Look draft is still open.';
-      logEl.className = 'guard-log is-warn';
-      logEl.textContent = 'External edit detected on disk. Now try clicking Save draft.';
-    });
-
-    saveBtn.addEventListener('click', () => {
-      if (externalChanged) {
-        logEl.className = 'guard-log is-warn';
-        logEl.textContent = 'Write blocked: FileStamp mismatch. Your draft was kept intact—copy your edits or click Reload from disk.';
-      } else {
-        logEl.className = 'guard-log is-ok';
-        logEl.textContent = 'Stamp verified (inode 48291). Atomic save succeeded.';
-      }
-    });
-
-    reloadBtn.addEventListener('click', () => {
-      externalChanged = false;
-      stateEl.textContent = 'Reloaded latest disk contents. File stamp synced (inode 48291 · 1,468 bytes).';
-      logEl.className = 'guard-log is-ok';
-      logEl.textContent = 'Synced with disk—safe to edit and save again.';
-    });
-  }
-
-  /* =======================================================
-     4. Piece 7: Workspace Stage Switcher
-     ======================================================= */
-  const STAGE_SHOTS = [
-    {
-      src: 'assets/shots/2-dual-list.webp',
-      alt: 'FinderBreck Dual-Pane List view comparing two folders'
-    },
-    {
-      src: 'assets/shots/1-columns-inspector.webp',
-      alt: 'FinderBreck Miller Columns with Media Inspector and extracted swatches'
-    },
-    {
-      src: 'assets/shots/3-terminal-palette.webp',
-      alt: 'FinderBreck showing the Command Palette and embedded terminal drawer'
-    }
+  // Live Command Palette Simulator
+  const COMMANDS = [
+    ['Toggle Dual-Pane Split', '⌥⌘P', 'dual split pane compare'],
+    ['Quick Look & Edit Markdown', 'Space', 'quick look markdown edit preview'],
+    ['Toggle Embedded zsh Terminal', '⌃`', 'terminal zsh shell cli'],
+    ['Batch Optimize Images to WebP / AVIF', 'Context', 'webp avif png jpg image optimize compress'],
+    ['Open FolderSync Diff', '⇧⌘Y', 'sync folder diff mirror'],
+    ['Copy Path (11 Formats)', '⇧⌘C', 'copy path posix shell markdown'],
+    ['Jump to Local WP Sites', 'Sidebar', 'local wp wordpress sites'],
+    ['View Options (Columns & Sort)', '⌘J', 'view options sort columns git']
   ];
 
-  const stageRoot = document.querySelector('#shortcuts');
-  if (stageRoot) {
-    const imgEl = stageRoot.querySelector('[data-stage-img]');
-    const tabs = Array.from(stageRoot.querySelectorAll('[data-stage-idx]'));
+  const paletteInput = document.querySelector('[data-palette-input]');
+  const paletteList = document.querySelector('[data-palette-list]');
 
-    function selectStage(idx) {
-      const shot = STAGE_SHOTS[idx] || STAGE_SHOTS[0];
-      imgEl.src = shot.src;
-      imgEl.alt = shot.alt;
-      tabs.forEach((tab, i) => {
-        const active = i === idx;
-        tab.classList.toggle('is-active', active);
-        tab.setAttribute('aria-selected', String(active));
-      });
-    }
+  function renderPalette(query = '') {
+    if (!paletteList) return;
+    const q = query.trim().toLowerCase();
+    const matches = COMMANDS.filter(([name, key, tags]) => {
+      if (!q) return true;
+      return `${name} ${key} ${tags}`.toLowerCase().includes(q);
+    }).slice(0, 5);
 
-    tabs.forEach((tab, idx) => {
-      tab.addEventListener('click', () => selectStage(idx));
-      tab.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          const next = (idx + 1) % tabs.length;
-          selectStage(next);
-          tabs[next].focus();
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          const prev = (idx - 1 + tabs.length) % tabs.length;
-          selectStage(prev);
-          tabs[prev].focus();
-        }
+    paletteList.innerHTML = matches.length
+      ? matches.map(([name, key]) => `<li><span>${name}</span><kbd>${key}</kbd></li>`).join('')
+      : '<li><span>No matching command</span><kbd>Esc</kbd></li>';
+  }
+
+  if (paletteList) {
+    renderPalette();
+    paletteInput?.addEventListener('input', () => renderPalette(paletteInput.value));
+  }
+
+  // Subtle pointer spotlight on Bento cards
+  const bento = document.querySelector('[data-bento]');
+  if (bento && !reducedMotion && window.matchMedia('(hover: hover)').matches) {
+    bento.querySelectorAll('.bento-card').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--bx', `${(e.clientX - rect.left).toFixed(0)}px`);
+        card.style.setProperty('--by', `${(e.clientY - rect.top).toFixed(0)}px`);
       });
     });
   }
 
   /* =======================================================
-     5. Piece 8: SHA-256 Copy button
+     6. Lightbox & SHA-256 Copy
      ======================================================= */
+  const lightbox = document.querySelector('[data-lightbox]');
+  const lightboxImg = document.querySelector('[data-lightbox-img]');
+  const lightboxClose = document.querySelector('[data-lightbox-close]');
+
+  document.querySelectorAll('[data-lightbox-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!lightbox || !lightboxImg) return;
+      lightboxImg.src = btn.dataset.lightboxOpen;
+      lightbox.showModal();
+    });
+  });
+
+  lightboxClose?.addEventListener('click', () => lightbox?.close());
+  lightbox?.addEventListener('click', (e) => {
+    if (e.target === lightbox) lightbox.close();
+  });
+
   document.querySelectorAll('[data-copy-text]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const original = btn.textContent;
+      const prev = btn.textContent;
       try {
         await navigator.clipboard.writeText(btn.dataset.copyText || '');
         btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = original; }, 1400);
+        setTimeout(() => { btn.textContent = prev; }, 1300);
       } catch {
-        btn.textContent = 'Select SHA';
+        btn.textContent = 'Select';
       }
     });
   });

@@ -5,5 +5,3 @@ build/
 .vercel/
 .env.local
 .playwright-mcp/
-.agent/
-.taste-skill/

@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <clipPath id="squircle-clip">
+      <rect x="100" y="100" width="824" height="824" rx="186" ry="186" />
+    </clipPath>
+
+    <!-- Full-canvas filter regions so nothing EVER clips -->
+    <filter id="dock-shadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#000000" flood-opacity="0.52" />
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.34" />
+    </filter>
+
+    <filter id="pink-bloom" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="52" />
+    </filter>
+
+    <filter id="folder-shadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="24" stdDeviation="24" flood-color="#050108" flood-opacity="0.72" />
+    </filter>
+
+    <filter id="pane-shadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#050108" flood-opacity="0.6" />
+    </filter>
+
+    <filter id="beam-glow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+
+    <!-- Space Black Anodized Titanium Housing -->
+    <linearGradient id="housing-bg" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#23232E" />
+      <stop offset="26%" stop-color="#14141B" />
+      <stop offset="76%" stop-color="#0A0A0E" />
+      <stop offset="100%" stop-color="#07070A" />
+    </linearGradient>
+
+    <radialGradient id="top-sheen" cx="512" cy="115" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Hot-Pink Subsurface Bounce on Dark Anodized Base -->
+    <radialGradient id="base-pink-bounce" cx="545" cy="690" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF2084" stop-opacity="0.52" />
+      <stop offset="48%" stop-color="#D10E67" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#FF2084" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="housing-rim" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36" />
+      <stop offset="26%" stop-color="#FFFFFF" stop-opacity="0.08" />
+      <stop offset="74%" stop-color="#FF479C" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FF2084" stop-opacity="0.38" />
+    </linearGradient>
+
+    <!-- Sculpted Back Folder: Molten Hot-Pink Optical Glass -->
+    <linearGradient id="folder-back" x1="300" y1="246" x2="720" y2="778" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF78C2" />
+      <stop offset="28%" stop-color="#FF2486" />
+      <stop offset="76%" stop-color="#C80C60" />
+      <stop offset="100%" stop-color="#870640" />
+    </linearGradient>
+
+    <linearGradient id="folder-back-rim" x1="512" y1="246" x2="512" y2="778" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE4F3" stop-opacity="0.96" />
+      <stop offset="22%" stop-color="#FF89C7" stop-opacity="0.46" />
+      <stop offset="100%" stop-color="#FF2486" stop-opacity="0.12" />
+    </linearGradient>
+
+    <!-- Left Blade: Deep Smoked Obsidian Glass -->
+    <linearGradient id="left-blade" x1="252" y1="364" x2="486" y2="746" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#292936" />
+      <stop offset="46%" stop-color="#15151E" />
+      <stop offset="100%" stop-color="#0C0C12" />
+    </linearGradient>
+
+    <linearGradient id="left-blade-rim" x1="366" y1="364" x2="366" y2="746" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42" />
+      <stop offset="32%" stop-color="#FFFFFF" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#FF6BB8" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Right Blade: Luminous Translucent Rose-Pink Crystal -->
+    <linearGradient id="right-blade" x1="538" y1="364" x2="772" y2="746" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8AC9" />
+      <stop offset="34%" stop-color="#FF2E8B" />
+      <stop offset="100%" stop-color="#B50A57" />
+    </linearGradient>
+
+    <linearGradient id="right-blade-rim" x1="658" y1="364" x2="658" y2="746" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF0F8" stop-opacity="0.98" />
+      <stop offset="32%" stop-color="#FF94CE" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#FF2486" stop-opacity="0.18" />
+    </linearGradient>
+
+    <!-- Active Hot-Pink Selection Pill -->
+    <linearGradient id="active-pill" x1="286" y1="534" x2="452" y2="534" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6AB5" />
+      <stop offset="100%" stop-color="#FF2486" />
+    </linearGradient>
+
+    <!-- Diagonal Glass Reflection Sweep -->
+    <linearGradient id="glass-glint" x1="220" y1="340" x2="510" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="46%" stop-color="#FFFFFF" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Luminous Split Beam -->
+    <linearGradient id="split-beam" x1="512" y1="382" x2="512" y2="730" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE6F4" />
+      <stop offset="45%" stop-color="#FF52A3" />
+      <stop offset="100%" stop-color="#FF2486" stop-opacity="0.35" />
+    </linearGradient>
+  </defs>
+
+  <g filter="url(#dock-shadow)">
+    <g clip-path="url(#squircle-clip)">
+      <!-- Anodized Space-Black Base -->
+      <rect x="100" y="100" width="824" height="824" fill="url(#housing-bg)" />
+      <rect x="100" y="100" width="824" height="824" fill="url(#top-sheen)" />
+      <rect x="100" y="100" width="824" height="824" fill="url(#base-pink-bounce)" />
+      <rect x="128" y="128" width="768" height="768" rx="160" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="2" />
+
+      <!-- Ambient Hot-Pink Halo Behind Folder -->
+      <ellipse cx="520" cy="548" rx="280" ry="215" fill="#FF2084" fill-opacity="0.38" filter="url(#pink-bloom)" />
+
+      <!-- BACK LAYER: Flawless Rounded Molten Hot-Pink Folder -->
+      <g filter="url(#folder-shadow)">
+        <path
+          d="M 272 252
+             H 420
+             C 444 252 465 264 478 284
+             L 502 320
+             C 512 335 529 344 548 344
+             H 752
+             C 786 344 814 372 814 406
+             V 712
+             C 814 746 786 774 752 774
+             H 272
+             C 238 774 210 746 210 712
+             V 314
+             C 210 280 238 252 272 252 Z"
+          fill="url(#folder-back)"
+        />
+        <path
+          d="M 272 254.5
+             H 420
+             C 443 254.5 463 266 476 285.5
+             L 500 321.5
+             C 510.5 337 528 346.5 548 346.5
+             H 752
+             C 784.5 346.5 811.5 373.5 811.5 406
+             V 712
+             C 811.5 744.5 784.5 771.5 752 771.5
+             H 272
+             C 239.5 771.5 212.5 744.5 212.5 712
+             V 314
+             C 212.5 281.5 239.5 254.5 272 254.5 Z"
+          stroke="url(#folder-back-rim)"
+          stroke-width="4"
+        />
+      </g>
+
+      <!-- FRONT LAYER: Sculpted Dual-Pane Glass Blades -->
+      <g filter="url(#pane-shadow)">
+        <!-- Left Blade: Smoked Obsidian Glass -->
+        <rect
+          x="236"
+          y="374"
+          width="260"
+          height="374"
+          rx="38"
+          fill="url(#left-blade)"
+          stroke="url(#left-blade-rim)"
+          stroke-width="3.5"
+        />
+        <path
+          d="M 274 376 H 458 C 478 376 494 392 494 412 V 496 L 238 618 V 412 C 238 392 254 376 274 376 Z"
+          fill="url(#glass-glint)"
+        />
+
+        <!-- Minimal Iconic Selection Rhythm (Readable even at 16px) -->
+        <rect x="284" y="466" width="124" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.18" />
+        <rect x="284" y="524" width="164" height="28" rx="14" fill="url(#active-pill)" />
+        <rect x="284" y="586" width="140" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.14" />
+        <rect x="284" y="644" width="96" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.09" />
+
+        <!-- Right Blade: Luminous Translucent Rose-Pink Crystal -->
+        <rect
+          x="528"
+          y="374"
+          width="260"
+          height="374"
+          rx="38"
+          fill="url(#right-blade)"
+          stroke="url(#right-blade-rim)"
+          stroke-width="3.5"
+        />
+        <path
+          d="M 566 376 H 750 C 770 376 786 392 786 412 V 514 L 530 438 V 412 C 530 392 546 376 566 376 Z"
+          fill="#FFFFFF"
+          fill-opacity="0.18"
+        />
+
+        <!-- Sculptural Architectural Chevron / Forward-Speed Prism Mark in Frosted White-Rose Glass -->
+        <path
+          d="M 610 474 L 696 560 L 610 646"
+          stroke="#FFF5FA"
+          stroke-width="36"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.94"
+        />
+        <path
+          d="M 610 474 L 696 560 L 610 646"
+          stroke="#FFFFFF"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-opacity="0.45"
+        />
+      </g>
+
+      <!-- RAZOR-SHARP HOT-PINK OPTICAL SPLIT SEAM -->
+      <rect x="505" y="388" width="14" height="346" rx="7" fill="#FF2486" fill-opacity="0.9" filter="url(#beam-glow)" />
+      <rect x="509.5" y="384" width="5" height="354" rx="2.5" fill="url(#split-beam)" />
+
+      <!-- Outer Housing Specular Rim -->
+      <rect x="102" y="102" width="820" height="820" rx="184" ry="184" stroke="url(#housing-rim)" stroke-width="4" />
+    </g>
+  </g>
+</svg>
