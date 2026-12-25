@@ -2,36 +2,7 @@
   'use strict';
 
   /* =======================================================
-     1. Piece 2: Live Dual-Pane vs Columns split comparison
-     ======================================================= */
-  const compareViewport = document.querySelector('[data-compare-viewport]');
-  const compareRange = document.querySelector('[data-compare-range]');
-  const compareReadout = document.querySelector('[data-compare-readout]');
-  const comparePresets = Array.from(document.querySelectorAll('[data-compare-preset]'));
-
-  function setSplit(pct) {
-    const clamped = Math.max(6, Math.min(94, Number(pct) || 52));
-    if (compareViewport) compareViewport.style.setProperty('--split', `${clamped}%`);
-    if (compareRange) compareRange.value = String(clamped);
-    if (compareReadout) {
-      compareReadout.textContent = `${clamped}% Dual Pane · ${100 - clamped}% Columns`;
-    }
-    for (const btn of comparePresets) {
-      const target = Number(btn.dataset.comparePreset);
-      btn.classList.toggle('is-active', Math.abs(target - clamped) <= 3);
-    }
-  }
-
-  if (compareRange) {
-    compareRange.addEventListener('input', () => setSplit(compareRange.value));
-    for (const btn of comparePresets) {
-      btn.addEventListener('click', () => setSplit(btn.dataset.comparePreset));
-    }
-    setSplit(52);
-  }
-
-  /* =======================================================
-     2. Piece 3: Interactive Quick Look Markdown Workbench
+     1. Piece 4: Interactive Quick Look Markdown Workbench
      ======================================================= */
   const SAMPLE_MD = `## Release Checklist (v0.1.12)
 
@@ -165,7 +136,7 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
         draftText = savedText;
         syncView();
         editorEl.focus();
-        if (statusEl) statusEl.textContent = 'Editing sample — use toolbar buttons or type, then click Save.';
+        if (statusEl) statusEl.textContent = 'Editing sample — use formatting buttons or type, then click Save.';
       } else {
         savedText = editorEl.value;
         draftText = savedText;
@@ -225,7 +196,7 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
   }
 
   /* =======================================================
-     3. Piece 5: 11 Copy Path Formats + Media Swatches
+     2. Piece 3: 11 Copy Path Formats + Media Swatches
      ======================================================= */
   const PATH_FORMATS = [
     ['POSIX', '/Users/danny/Projects/northstar-theme/README.md'],
@@ -291,7 +262,7 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
   }
 
   /* =======================================================
-     4. Piece 6: External File Edit Guard (FileStamp demo)
+     3. Piece 6: External File Edit Guard (FileStamp demo)
      ======================================================= */
   const guardRoot = document.querySelector('[data-guard-demo]');
   if (guardRoot) {
@@ -329,24 +300,24 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
   }
 
   /* =======================================================
-     5. Piece 7: Full-bleed Workspace Stage Switcher
+     4. Piece 7: Interactive Workspace Stage Switcher
      ======================================================= */
   const STAGE_SHOTS = [
     {
-      src: 'assets/shots/3-terminal-palette.webp',
-      alt: 'FinderBreck showing the Command Palette and embedded terminal drawer'
+      src: 'assets/shots/1-columns-inspector.webp',
+      alt: 'FinderBreck Miller Columns with Media Inspector and extracted swatches'
     },
     {
       src: 'assets/shots/2-dual-list.webp',
       alt: 'FinderBreck in Dual-Pane List view comparing two folders side by side'
     },
     {
-      src: 'assets/shots/1-columns-inspector.webp',
-      alt: 'FinderBreck in Miller Columns view with Media Inspector and extracted swatches'
+      src: 'assets/shots/3-terminal-palette.webp',
+      alt: 'FinderBreck showing the Command Palette and embedded terminal drawer'
     }
   ];
 
-  const stageRoot = document.querySelector('[data-stage]');
+  const stageRoot = document.querySelector('#shortcuts');
   if (stageRoot) {
     const imgEl = stageRoot.querySelector('[data-stage-img]');
     const tabs = Array.from(stageRoot.querySelectorAll('[data-stage-idx]'));
@@ -365,11 +336,13 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
     tabs.forEach((tab, idx) => {
       tab.addEventListener('click', () => selectStage(idx));
       tab.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight') {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
           const next = (idx + 1) % tabs.length;
           selectStage(next);
           tabs[next].focus();
-        } else if (e.key === 'ArrowLeft') {
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
           const prev = (idx - 1 + tabs.length) % tabs.length;
           selectStage(prev);
           tabs[prev].focus();
@@ -379,7 +352,7 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
   }
 
   /* =======================================================
-     6. Piece 8: SHA-256 Copy button
+     5. Piece 8: SHA-256 Copy button
      ======================================================= */
   document.querySelectorAll('[data-copy-text]').forEach((btn) => {
     btn.addEventListener('click', async () => {

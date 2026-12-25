@@ -1,10 +1,10 @@
-[data-taste-shift="draw"] {
+[data-taste-shift="hinge"] {
   /* Use the actual image width divided by its height. */
   --shift-ratio: 1.5;
   container-type: inline-size;
   --shift-origin: 63% 22%;
 }
-[data-taste-shift="draw"] .ts-scene {
+[data-taste-shift="hinge"] .ts-scene {
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -12,29 +12,37 @@
   aspect-ratio: var(--shift-ratio);
   margin-inline: auto;
 }
-[data-taste-shift="draw"] .ts-scene > * {
+[data-taste-shift="hinge"] .ts-scene > * {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
   transform-origin: var(--shift-origin);
 }
-[data-taste-shift="draw"] .ts-scene :is(img, video, svg) {
+[data-taste-shift="hinge"] .ts-scene :is(img, video, svg) {
   display: block;
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;
 }
-[data-taste-shift="draw"][data-running]::after {
+[data-taste-shift="hinge"][data-running]::after {
   content: "";
   display: block;
   block-size: clamp(16svh, 100cqi / var(--shift-ratio), 52svh);
 }
-[data-taste-shift="draw"][data-running] .ts-scene {
+[data-taste-shift="hinge"][data-running] .ts-scene {
   position: sticky;
   inset-block-start: calc((100svh - min(100cqi / var(--shift-ratio), 82svh)) / 2);
 }
-[data-taste-shift="draw"] .ts-trail path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: var(--shift-offset, 0);
+[data-taste-shift="hinge"] .ts-top {
+  overflow: clip;
+  transform: var(--shift-top, translateX(-110%));
+  backface-visibility: hidden;
+}
+[data-taste-shift="hinge"] .ts-base::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: black;
+  opacity: var(--shift-shadow, 0);
 }
