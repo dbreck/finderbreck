@@ -300,16 +300,16 @@ Press **Space** on any Markdown file to select text, copy cleanly, or switch str
   }
 
   /* =======================================================
-     4. Piece 7: Interactive Workspace Stage Switcher
+     4. Piece 7: Workspace Stage Switcher
      ======================================================= */
   const STAGE_SHOTS = [
     {
-      src: 'assets/shots/1-columns-inspector.webp',
-      alt: 'FinderBreck Miller Columns with Media Inspector and extracted swatches'
+      src: 'assets/shots/2-dual-list.webp',
+      alt: 'FinderBreck Dual-Pane List view comparing two folders'
     },
     {
-      src: 'assets/shots/2-dual-list.webp',
-      alt: 'FinderBreck in Dual-Pane List view comparing two folders side by side'
+      src: 'assets/shots/1-columns-inspector.webp',
+      alt: 'FinderBreck Miller Columns with Media Inspector and extracted swatches'
     },
     {
       src: 'assets/shots/3-terminal-palette.webp',

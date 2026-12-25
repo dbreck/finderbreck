@@ -1,13 +1,9 @@
 // The host owns the copy, the art and every state change.
 (() => {
 'use strict';
-function hinge(t,x,y) {
-    const right=x>50;
-    return {
-      origin:right?'100% 50%':'0% 50%',
-      top:'perspective(1650px) rotateY('+((right?1:-1)*112*t)+'deg)',
-      shadow:String(.24*Math.sin(Math.PI*t))
-    };
+function reveal(t,x,y) {
+    // 150% of the normalized diagonal covers every point from any corner.
+    return {top:'none',mask:'circle('+(150*t)+'% at '+x+'% '+y+'%)'};
   }
 function position(scene,pose,progress,x,y) {
   const t=Math.max(0,Math.min(1,progress));
@@ -88,9 +84,9 @@ function mount(root,pose,x,y,useGSAP,driver) {
   };
 }
 const driver = {native:animateNative};
-for (const root of document.querySelectorAll('[data-taste-shift="hinge"]')) {
+for (const root of document.querySelectorAll('[data-taste-shift="reveal"]')) {
   if (root.hasAttribute("data-mounted")) continue;
-  const dispose = mount(root, hinge, 63, 22, false, driver);
+  const dispose = mount(root, reveal, 63, 22, false, driver);
   root.addEventListener("taste:detach", dispose, {once:true});
 }
 })();
