@@ -128,7 +128,7 @@
   /* =======================================================
      4. Chapter 3: Interactive Quick Look Markdown Workbench
      ======================================================= */
-  const SAMPLE_MD = `## Release Notes — v0.1.12
+  const SAMPLE_MD = `## Release Notes — v0.1.13
 
 Press **Space** on any Markdown file to select text, copy cleanly, or flip straight into inline editing.
 

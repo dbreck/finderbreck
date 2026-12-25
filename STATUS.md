@@ -1,10 +1,10 @@
 # FinderBreck current status
 
-Updated 2026-12-24. FinderBreck is a native macOS 14+ file browser (SwiftUI + AppKit + Quick Look + libarchive + SwiftTerm) built for Danny Breckenridge's design and front-end development workflow.
+Updated 2026-12-25. FinderBreck is a native macOS 14+ file browser (SwiftUI + AppKit + Quick Look + libarchive + SwiftTerm) built for Danny Breckenridge's design and front-end development workflow.
 
 ## Release, Signing & Infrastructure
 - **Public repo:** `https://github.com/dbreck/finderbreck` (`main` branch, clean history).
-- **Latest release:** **`v0.1.12`** (`build 13`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.12`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`).
+- **Latest release:** **`v0.1.13`** (`build 14`) on GitHub Releases (`https://github.com/dbreck/finderbreck/releases/tag/v0.1.13`) — universal (`arm64` + `x86_64`), Developer ID signed (`Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)`), Apple-notarized, and stapled (`source=Notarized Developer ID`). Features the new Space-Black & Hot-Pink **FB Monogram** macOS app icon (`Resources/AppIcon.icns`).
 - **Notarization setup:** Keychain profile `finderbreck` (Team `7DMXWUCLVN`). One-command release script: `./scripts/package-release.sh`. Keep the Mac unlocked while it runs: macOS hides the notarization login behind the lock screen. Account and backup details stay out of this public file.
 - **Marketing site:** Live at `https://finderbreck.app` and `https://www.finderbreck.app` (`web/`, deployed on Vercel). `/download` and `/download/zip` redirect to latest GitHub release DMG and ZIP.
 - **Automated tests:** **173 tests** (`swift test`; `InteractionCostProbe` and `WindowShots` skip unless their environment variables are set), covering core file operations, Copy Path formats (including Terminal), guarded deletes, batch rename, Find Files, image conversion, Favorites groups and icon/emoji editor catalog, List View grouped section pluralization, inline folder expansion, extended columns/sorting, dual-pane safe-area layout and toolbar menu state, Quick Look selectable text/Markdown previews and inline editor transforms/undo, update checker, viewport fill geometry, Column View + Inspector hit-testing, and everyday use driven through the real window (linked folders, favorites column rooting, rename, undo, open, zoom, Show in Finder).
