@@ -1,234 +1,396 @@
-document.addEventListener("DOMContentLoaded", () => {
-  // 1. Piece 2: Seam Compare Slider (Dual Pane & List vs Columns & Inspector)
-  const seamStage = document.getElementById("seam-stage");
-  const seamRange = document.getElementById("seam-range");
-  const seamBtns = Array.from(document.querySelectorAll("[data-seam-to]"));
+(() => {
+  'use strict';
 
-  function setSeam(val) {
-    const clamped = Math.max(8, Math.min(92, Number(val) || 52));
-    if (seamStage) seamStage.style.setProperty("--seam", `${clamped}%`);
-    if (seamRange) seamRange.value = String(clamped);
-    seamBtns.forEach((btn) => {
-      const target = Number(btn.dataset.seamTo);
-      const active =
-        (target >= 75 && clamped >= 68) ||
-        (target <= 25 && clamped <= 32) ||
-        (target === 50 && clamped > 32 && clamped < 68);
-      btn.classList.toggle("is-on", active);
-    });
-  }
+  /* =======================================================
+     1. Piece 2: Live Dual-Pane vs Columns split comparison
+     ======================================================= */
+  const compareViewport = document.querySelector('[data-compare-viewport]');
+  const compareRange = document.querySelector('[data-compare-range]');
+  const compareReadout = document.querySelector('[data-compare-readout]');
+  const comparePresets = Array.from(document.querySelectorAll('[data-compare-preset]'));
 
-  seamRange?.addEventListener("input", () => setSeam(seamRange.value));
-  seamBtns.forEach((btn) => {
-    btn.addEventListener("click", () => setSeam(btn.dataset.seamTo));
-  });
-
-  // 2. Piece 3: Live Quick Look Inline Markdown Workbench
-  const initialMarkdown = `# Northstar Launch Notes
-
-Copy clean plain text with \`⌘C\`, search with \`⌘F\`, or click **Edit** to format and save with \`⌘S\`.
-
-## Checklist
-- [x] Export hero shots to **WebP**
-- [x] Verify **Display P3** palette tokens
-- [ ] Push v0.1.12 release build`;
-
-  let markdown = initialMarkdown;
-  let qlMode = "formatted";
-  let qlEditing = false;
-
-  const qlModeBtns = Array.from(document.querySelectorAll("#ql-workbench [data-ql-mode]"));
-  const qlEditBtn = document.getElementById("ql-edit-btn");
-  const qlCopyBtn = document.getElementById("ql-copy-btn");
-  const qlResetBtn = document.getElementById("ql-reset-btn");
-  const qlMdBar = document.getElementById("ql-mdbar");
-  const qlRendered = document.getElementById("ql-rendered");
-  const qlEditor = document.getElementById("ql-editor");
-  const qlStatus = document.getElementById("ql-status");
-  const qlBytes = document.getElementById("ql-bytes");
-
-  function escapeHTML(str) {
-    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function formatInline(text) {
-    return escapeHTML(text)
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  }
-
-  function renderMarkdownHTML(src) {
-    return src.split("\n").map((line) => {
-      const t = line.trim();
-      if (!t) return "";
-      if (t.startsWith("# ")) return `<h3>${formatInline(t.slice(2))}</h3>`;
-      if (t.startsWith("## ")) return `<h4>${formatInline(t.slice(3))}</h4>`;
-      if (t.startsWith("- [x] ") || t.startsWith("- [X] ")) return `<div class="ql-li">☑ ${formatInline(t.slice(6))}</div>`;
-      if (t.startsWith("- [ ] ")) return `<div class="ql-li">☐ ${formatInline(t.slice(6))}</div>`;
-      if (t.startsWith("- ")) return `<div class="ql-li">• ${formatInline(t.slice(2))}</div>`;
-      return `<p>${formatInline(t)}</p>`;
-    }).join("");
-  }
-
-  function syncWorkbench(savedNote = "") {
-    qlModeBtns.forEach((b) => b.classList.toggle("is-on", b.dataset.qlMode === qlMode));
-    if (qlBytes) qlBytes.textContent = `${new TextEncoder().encode(markdown).length} bytes`;
-
-    if (qlEditing) {
-      if (qlRendered) qlRendered.hidden = true;
-      if (qlEditor) {
-        qlEditor.hidden = false;
-        if (qlEditor.value !== markdown) qlEditor.value = markdown;
-      }
-      if (qlMdBar) qlMdBar.hidden = qlMode !== "formatted";
-      if (qlEditBtn) qlEditBtn.textContent = "Save";
-      if (qlStatus) qlStatus.textContent = qlMode === "formatted"
-        ? "Editing Markdown · toolbar active · press Save to apply"
-        : "Editing Raw text · press Save to apply";
-    } else {
-      if (qlEditor) qlEditor.hidden = true;
-      if (qlMdBar) qlMdBar.hidden = true;
-      if (qlRendered) {
-        qlRendered.hidden = false;
-        qlRendered.innerHTML = qlMode === "formatted"
-          ? renderMarkdownHTML(markdown)
-          : `<pre class="ql-raw-pre">${escapeHTML(markdown)}</pre>`;
-      }
-      if (qlEditBtn) qlEditBtn.textContent = "Edit";
-      if (qlStatus) qlStatus.textContent = savedNote || "Previewing sample · click Edit to modify in place";
+  function setSplit(pct) {
+    const clamped = Math.max(6, Math.min(94, Number(pct) || 52));
+    if (compareViewport) compareViewport.style.setProperty('--split', `${clamped}%`);
+    if (compareRange) compareRange.value = String(clamped);
+    if (compareReadout) {
+      compareReadout.textContent = `${clamped}% Dual Pane · ${100 - clamped}% Columns`;
+    }
+    for (const btn of comparePresets) {
+      const target = Number(btn.dataset.comparePreset);
+      btn.classList.toggle('is-active', Math.abs(target - clamped) <= 3);
     }
   }
 
-  qlModeBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      qlMode = btn.dataset.qlMode || "formatted";
-      syncWorkbench();
-    });
-  });
-
-  qlEditor?.addEventListener("input", () => {
-    markdown = qlEditor.value;
-    if (qlBytes) qlBytes.textContent = `${new TextEncoder().encode(markdown).length} bytes`;
-  });
-
-  qlEditBtn?.addEventListener("click", () => {
-    if (qlEditing) {
-      markdown = qlEditor?.value ?? markdown;
-      qlEditing = false;
-      syncWorkbench("Saved sample changes");
-    } else {
-      qlEditing = true;
-      syncWorkbench();
-      qlEditor?.focus();
+  if (compareRange) {
+    compareRange.addEventListener('input', () => setSplit(compareRange.value));
+    for (const btn of comparePresets) {
+      btn.addEventListener('click', () => setSplit(btn.dataset.comparePreset));
     }
-  });
+    setSplit(52);
+  }
 
-  qlCopyBtn?.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(markdown); } catch { /* ignore */ }
-    qlCopyBtn.textContent = "Copied";
-    window.setTimeout(() => { qlCopyBtn.textContent = "Copy"; }, 1200);
-  });
+  /* =======================================================
+     2. Piece 3: Interactive Quick Look Markdown Workbench
+     ======================================================= */
+  const SAMPLE_MD = `## Release Checklist (v0.1.12)
 
-  qlResetBtn?.addEventListener("click", () => {
-    markdown = initialMarkdown;
-    qlEditing = false;
-    qlMode = "formatted";
-    syncWorkbench("Sample reset to original");
-  });
+Press **Space** on any Markdown file to select text, copy cleanly, or switch straight into inline editing.
 
-  qlMdBar?.querySelectorAll("button[data-md]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (!qlEditor) return;
-      const start = qlEditor.selectionStart;
-      const end = qlEditor.selectionEnd;
-      const sel = qlEditor.value.slice(start, end);
-      let insert = sel;
-      switch (btn.dataset.md) {
-        case "h2": insert = `## ${sel || "Section heading"}`; break;
-        case "bold": insert = `**${sel || "bold text"}**`; break;
-        case "italic": insert = `*${sel || "italic text"}*`; break;
-        case "code": insert = `\`${sel || "code"}\``; break;
-        case "check": insert = `- [ ] ${sel || "New task"}`; break;
-        case "link": insert = `[${sel || "link"}](https://finderbreck.app)`; break;
+### What shipped
+- Selectable \`Formatted\` and \`Raw\` Quick Look modes
+- Inline **Edit** button that flips to **Save** with \`⌘S\`
+- Markdown toolbar for headings, bold, italic, code, checklists, and links
+- [x] FileStamp check refuses to overwrite external disk changes`;
+
+  const qlRoot = document.querySelector('[data-ql-demo]');
+  if (qlRoot) {
+    const formattedEl = qlRoot.querySelector('[data-ql-formatted]');
+    const editorEl = qlRoot.querySelector('[data-ql-editor]');
+    const toolbarEl = qlRoot.querySelector('[data-ql-toolbar]');
+    const dirtyEl = qlRoot.querySelector('[data-ql-dirty]');
+    const copyBtn = qlRoot.querySelector('[data-ql-copy]');
+    const toggleBtn = qlRoot.querySelector('[data-ql-toggle-edit]');
+    const modeBtns = Array.from(qlRoot.querySelectorAll('[data-ql-mode]'));
+    const mdBtns = Array.from(qlRoot.querySelectorAll('[data-md-action]'));
+    const resetBtn = document.querySelector('[data-ql-reset]');
+    const statusEl = document.querySelector('[data-ql-status]');
+
+    let savedText = SAMPLE_MD;
+    let draftText = SAMPLE_MD;
+    let mode = 'formatted';
+    let editing = false;
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function inlineMd(str) {
+      return escapeHtml(str)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    }
+
+    function renderMarkdown(md) {
+      const lines = md.split('\n');
+      let html = '';
+      let inList = false;
+
+      const closeList = () => {
+        if (inList) {
+          html += '</ul>';
+          inList = false;
+        }
+      };
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          closeList();
+          continue;
+        }
+        if (trimmed.startsWith('### ')) {
+          closeList();
+          html += `<h3>${inlineMd(trimmed.slice(4))}</h3>`;
+        } else if (trimmed.startsWith('## ')) {
+          closeList();
+          html += `<h2>${inlineMd(trimmed.slice(3))}</h2>`;
+        } else if (/^- \[( |x|X)\] /.test(trimmed)) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          const checked = trimmed[3].toLowerCase() === 'x';
+          html += `<li>${checked ? '☑' : '☐'} ${inlineMd(trimmed.slice(6))}</li>`;
+        } else if (trimmed.startsWith('- ')) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          html += `<li>${inlineMd(trimmed.slice(2))}</li>`;
+        } else {
+          closeList();
+          html += `<p>${inlineMd(trimmed)}</p>`;
+        }
       }
-      qlEditor.setRangeText(insert, start, end, "select");
-      markdown = qlEditor.value;
-      qlEditor.focus();
-      if (qlBytes) qlBytes.textContent = `${new TextEncoder().encode(markdown).length} bytes`;
+      closeList();
+      return html;
+    }
+
+    function syncView() {
+      const isDirty = draftText !== savedText;
+      dirtyEl.hidden = !isDirty;
+
+      for (const btn of modeBtns) {
+        const active = btn.dataset.qlMode === mode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      }
+
+      if (editing) {
+        formattedEl.hidden = true;
+        editorEl.hidden = false;
+        editorEl.value = draftText;
+        toolbarEl.hidden = mode !== 'formatted';
+        toggleBtn.textContent = 'Save';
+      } else {
+        editorEl.hidden = true;
+        toolbarEl.hidden = true;
+        formattedEl.hidden = false;
+        toggleBtn.textContent = 'Edit';
+        if (mode === 'raw') {
+          formattedEl.classList.add('is-raw');
+          formattedEl.textContent = savedText;
+        } else {
+          formattedEl.classList.remove('is-raw');
+          formattedEl.innerHTML = renderMarkdown(savedText);
+        }
+      }
+    }
+
+    for (const btn of modeBtns) {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.qlMode;
+        syncView();
+      });
+    }
+
+    editorEl.addEventListener('input', () => {
+      draftText = editorEl.value;
+      dirtyEl.hidden = draftText === savedText;
     });
-  });
 
-  syncWorkbench();
-
-  // 3. Piece 5: Copy Path Format Switcher
-  const pathPills = Array.from(document.querySelectorAll("#path-pills button[data-path]"));
-  const pathCode = document.getElementById("path-output-code");
-  const pathCopyBtn = document.getElementById("path-copy-btn");
-
-  pathPills.forEach((pill) => {
-    pill.addEventListener("click", () => {
-      pathPills.forEach((p) => p.classList.toggle("is-on", p === pill));
-      if (pathCode) pathCode.textContent = pill.dataset.path || "";
+    toggleBtn.addEventListener('click', () => {
+      if (!editing) {
+        editing = true;
+        draftText = savedText;
+        syncView();
+        editorEl.focus();
+        if (statusEl) statusEl.textContent = 'Editing sample — use toolbar buttons or type, then click Save.';
+      } else {
+        savedText = editorEl.value;
+        draftText = savedText;
+        editing = false;
+        syncView();
+        if (statusEl) statusEl.textContent = 'Saved to sample preview.';
+      }
     });
-  });
 
-  pathCopyBtn?.addEventListener("click", async () => {
-    const val = pathCode?.textContent || "";
-    try { await navigator.clipboard.writeText(val); } catch { /* ignore */ }
-    pathCopyBtn.textContent = "Copied";
-    window.setTimeout(() => { pathCopyBtn.textContent = "Copy path"; }, 1200);
-  });
+    for (const btn of mdBtns) {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.mdAction;
+        const start = editorEl.selectionStart;
+        const end = editorEl.selectionEnd;
+        const val = editorEl.value;
+        const sel = val.slice(start, end) || 'text';
+        let insert = sel;
 
-  // 4. Piece 5: Clickable #HEX Swatches
-  const swatchBtns = Array.from(document.querySelectorAll(".swatch-btn[data-copy]"));
-  const swatchFeedback = document.getElementById("swatch-feedback");
-  swatchBtns.forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const hex = btn.dataset.copy || "";
+        if (action === 'h2') insert = `\n## ${sel}`;
+        else if (action === 'bold') insert = `**${sel}**`;
+        else if (action === 'italic') insert = `*${sel}*`;
+        else if (action === 'code') insert = `\`${sel}\``;
+        else if (action === 'checklist') insert = `\n- [ ] ${sel}`;
+        else if (action === 'link') insert = `[${sel}](https://finderbreck.app)`;
+
+        editorEl.value = val.slice(0, start) + insert + val.slice(end);
+        draftText = editorEl.value;
+        editorEl.focus();
+        editorEl.setSelectionRange(start + insert.length, start + insert.length);
+        dirtyEl.hidden = draftText === savedText;
+      });
+    }
+
+    copyBtn.addEventListener('click', async () => {
+      const text = editing ? editorEl.value : savedText;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
+      } catch {
+        if (statusEl) statusEl.textContent = 'Select text inside the preview to copy.';
+      }
+    });
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        savedText = SAMPLE_MD;
+        draftText = SAMPLE_MD;
+        editing = false;
+        mode = 'formatted';
+        syncView();
+        if (statusEl) statusEl.textContent = 'Sample reset to original README.md.';
+      });
+    }
+
+    syncView();
+  }
+
+  /* =======================================================
+     3. Piece 5: 11 Copy Path Formats + Media Swatches
+     ======================================================= */
+  const PATH_FORMATS = [
+    ['POSIX', '/Users/danny/Projects/northstar-theme/README.md'],
+    ['Shell', '/Users/danny/Projects/northstar-theme/README.md'],
+    ['Tilde', '~/Projects/northstar-theme/README.md'],
+    ['Markdown', '[README.md](file:///Users/danny/Projects/northstar-theme/README.md)'],
+    ['file://', 'file:///Users/danny/Projects/northstar-theme/README.md'],
+    ['Relative', 'northstar-theme/README.md'],
+    ['Folder', '/Users/danny/Projects/northstar-theme'],
+    ['Filename', 'README.md'],
+    ['Stem', 'README'],
+    ['JSON', '"/Users/danny/Projects/northstar-theme/README.md"'],
+    ['Terminal cd', 'cd "/Users/danny/Projects/northstar-theme"']
+  ];
+
+  const chipsWrap = document.querySelector('[data-path-chips]');
+  const pathOutput = document.querySelector('[data-path-output]');
+  const pathCopy = document.querySelector('[data-path-copy]');
+  let activePathIdx = 0;
+
+  if (chipsWrap && pathOutput) {
+    PATH_FORMATS.forEach(([label], idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `path-chip${idx === 0 ? ' is-active' : ''}`;
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        activePathIdx = idx;
+        pathOutput.textContent = PATH_FORMATS[idx][1];
+        chipsWrap.querySelectorAll('.path-chip').forEach((el, i) => {
+          el.classList.toggle('is-active', i === idx);
+        });
+      });
+      chipsWrap.appendChild(btn);
+    });
+    pathOutput.textContent = PATH_FORMATS[0][1];
+
+    if (pathCopy) {
+      pathCopy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(PATH_FORMATS[activePathIdx][1]);
+          pathCopy.textContent = 'Copied';
+          setTimeout(() => { pathCopy.textContent = 'Copy'; }, 1300);
+        } catch {
+          pathCopy.textContent = 'Select path';
+        }
+      });
+    }
+  }
+
+  const swatches = document.querySelectorAll('[data-swatches] .swatch-chip');
+  const swatchStatus = document.querySelector('[data-swatch-status]');
+  for (const sw of swatches) {
+    sw.addEventListener('click', async () => {
+      const hex = sw.dataset.hex;
       try {
         await navigator.clipboard.writeText(hex);
-        if (swatchFeedback) swatchFeedback.textContent = `Copied ${hex} to clipboard.`;
+        if (swatchStatus) swatchStatus.textContent = `Copied ${hex} to clipboard.`;
       } catch {
-        if (swatchFeedback) swatchFeedback.textContent = `Selected ${hex}.`;
+        if (swatchStatus) swatchStatus.textContent = `Selected ${hex}.`;
+      }
+    });
+  }
+
+  /* =======================================================
+     4. Piece 6: External File Edit Guard (FileStamp demo)
+     ======================================================= */
+  const guardRoot = document.querySelector('[data-guard-demo]');
+  if (guardRoot) {
+    const stateEl = guardRoot.querySelector('[data-guard-state]');
+    const logEl = guardRoot.querySelector('[data-guard-log]');
+    const touchBtn = guardRoot.querySelector('[data-guard-touch]');
+    const saveBtn = guardRoot.querySelector('[data-guard-save]');
+    const reloadBtn = guardRoot.querySelector('[data-guard-reload]');
+
+    let externalChanged = false;
+
+    touchBtn.addEventListener('click', () => {
+      externalChanged = true;
+      stateEl.textContent = 'Disk file changed externally (mtime +4s · 1,468 bytes). Your Quick Look draft is still open.';
+      logEl.className = 'guard-log is-warn';
+      logEl.textContent = 'External edit detected on disk. Now try clicking Save draft.';
+    });
+
+    saveBtn.addEventListener('click', () => {
+      if (externalChanged) {
+        logEl.className = 'guard-log is-warn';
+        logEl.textContent = 'Write blocked: FileStamp mismatch. Your draft was kept intact—copy your edits or click Reload from disk.';
+      } else {
+        logEl.className = 'guard-log is-ok';
+        logEl.textContent = 'Stamp verified (inode 48291). Atomic save succeeded.';
+      }
+    });
+
+    reloadBtn.addEventListener('click', () => {
+      externalChanged = false;
+      stateEl.textContent = 'Reloaded latest disk contents. File stamp synced (inode 48291 · 1,468 bytes).';
+      logEl.className = 'guard-log is-ok';
+      logEl.textContent = 'Synced with disk—safe to edit and save again.';
+    });
+  }
+
+  /* =======================================================
+     5. Piece 7: Full-bleed Workspace Stage Switcher
+     ======================================================= */
+  const STAGE_SHOTS = [
+    {
+      src: 'assets/shots/3-terminal-palette.webp',
+      alt: 'FinderBreck showing the Command Palette and embedded terminal drawer'
+    },
+    {
+      src: 'assets/shots/2-dual-list.webp',
+      alt: 'FinderBreck in Dual-Pane List view comparing two folders side by side'
+    },
+    {
+      src: 'assets/shots/1-columns-inspector.webp',
+      alt: 'FinderBreck in Miller Columns view with Media Inspector and extracted swatches'
+    }
+  ];
+
+  const stageRoot = document.querySelector('[data-stage]');
+  if (stageRoot) {
+    const imgEl = stageRoot.querySelector('[data-stage-img]');
+    const tabs = Array.from(stageRoot.querySelectorAll('[data-stage-idx]'));
+
+    function selectStage(idx) {
+      const shot = STAGE_SHOTS[idx] || STAGE_SHOTS[0];
+      imgEl.src = shot.src;
+      imgEl.alt = shot.alt;
+      tabs.forEach((tab, i) => {
+        const active = i === idx;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', String(active));
+      });
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => selectStage(idx));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          const next = (idx + 1) % tabs.length;
+          selectStage(next);
+          tabs[next].focus();
+        } else if (e.key === 'ArrowLeft') {
+          const prev = (idx - 1 + tabs.length) % tabs.length;
+          selectStage(prev);
+          tabs[prev].focus();
+        }
+      });
+    });
+  }
+
+  /* =======================================================
+     6. Piece 8: SHA-256 Copy button
+     ======================================================= */
+  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copyText || '');
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = original; }, 1400);
+      } catch {
+        btn.textContent = 'Select SHA';
       }
     });
   });
-
-  // 5. Piece 6: External Edit Conflict Guard Demo
-  const guardTrigger = document.getElementById("guard-trigger");
-  const guardSave = document.getElementById("guard-save");
-  const guardReload = document.getElementById("guard-reload");
-  const guardState = document.getElementById("guard-state");
-  let diskChanged = false;
-
-  guardTrigger?.addEventListener("click", () => {
-    diskChanged = true;
-    if (guardState) {
-      guardState.textContent = "Another app modified README.md on disk (mtime changed). Try clicking Save draft.";
-      guardState.classList.add("is-warn");
-    }
-  });
-
-  guardSave?.addEventListener("click", () => {
-    if (!guardState) return;
-    if (diskChanged) {
-      guardState.textContent = "Save refused: file changed on disk since you opened it. Your draft is still intact.";
-      guardState.classList.add("is-warn");
-      if (guardReload) guardReload.hidden = false;
-    } else {
-      guardState.textContent = "File stamp verified. Saved cleanly via guarded queue.";
-      guardState.classList.remove("is-warn");
-    }
-  });
-
-  guardReload?.addEventListener("click", () => {
-    diskChanged = false;
-    if (guardReload) guardReload.hidden = true;
-    if (guardState) {
-      guardState.textContent = "Reloaded latest stamp from disk. Ready to save again.";
-      guardState.classList.remove("is-warn");
-    }
-  });
-});
+})();

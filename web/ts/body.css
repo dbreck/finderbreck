@@ -28,7 +28,7 @@
 .ts-flow > * > .action { grid-area: action; }
 .ts-flow > .piece-2 {
   margin-block-start: clamp(3rem, 7vw, 8rem);
-  grid-template-areas: ". heading heading heading heading ." "work work work other other other";
+  grid-template-areas: ". heading heading heading heading ." "other other other work work work";
 }
 .ts-flow > .piece-3 {
   margin-block-start: clamp(3rem, 7vw, 8rem);
@@ -37,35 +37,38 @@
 }
 .ts-flow > .piece-4 {
   margin-block-start: clamp(2rem, 4vw, 5rem);
-  grid-template-areas: ". other other . . ." "work work work work work work" ". context context context . .";
+  grid-template-areas: "other other work work work work" "context context work work work work";
 }
 .ts-flow > .piece-5 {
   margin-block-start: clamp(2rem, 4vw, 5rem);
-  grid-template-areas: "heading heading heading heading . ." ". . records records records records";
+  grid-template-areas: ". records records records records .";
   align-items: start;
 }
 .ts-flow > .piece-6 {
   margin-block-start: clamp(4rem, 11vw, 13rem);
-  grid-template-areas: "work work . context context context";
+  grid-template-areas: "heading heading heading . context context";
 }
 .ts-flow > .piece-7 {
   margin-block-start: clamp(3rem, 7vw, 8rem);
-  grid-template-areas: ". work work work work .";
+  grid-template-areas: "work work work work work work" ". context context context . .";
+  padding-inline: 0;
 }
 .ts-flow > .piece-8 {
   margin-block-start: clamp(4rem, 11vw, 13rem);
-  grid-template-areas: "work work . context context context" "work work . action action action";
+  grid-template-areas: "context context context . work work" "action action action . work work";
 }
 @media (width > 760px) {
+  .ts-flow > .piece-4 > .other { align-self: end; }
+  .ts-flow > .piece-4 > .context { align-self: start; }
   .ts-flow > .piece-8 > .context { align-self: end; }
   .ts-flow > .piece-8 > .action { align-self: start; }
 }
 @media (max-width: 760px) {
   .ts-flow > .piece-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "heading heading" "work other"; }
   .ts-flow > .piece-3 { grid-template-columns: repeat(1, minmax(0, 1fr)); grid-template-areas: "work" "heading" "action"; }
-  .ts-flow > .piece-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: ". . other other" "work work work work" "context context context context"; }
-  .ts-flow > .piece-5 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "heading heading heading heading" "records records records records"; }
-  .ts-flow > .piece-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "context context context" ". work work"; }
-  .ts-flow > .piece-7 { grid-template-columns: repeat(1, minmax(0, 1fr)); grid-template-areas: "work"; }
+  .ts-flow > .piece-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "work work work work" "other other other ." "context context context context"; }
+  .ts-flow > .piece-5 { grid-template-columns: repeat(1, minmax(0, 1fr)); grid-template-areas: "records"; }
+  .ts-flow > .piece-6 { grid-template-columns: repeat(1, minmax(0, 1fr)); grid-template-areas: "heading" "context"; }
+  .ts-flow > .piece-7 { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "work work work work work work" ". context context context context ."; }
   .ts-flow > .piece-8 { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "work work ." "context context context" "action action action"; }
 }
