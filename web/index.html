@@ -3,510 +3,303 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FinderBreck — The Native macOS File Browser Built to Fly</title>
-  <meta name="description" content="Fast native SwiftUI macOS file browser with dual panes, Miller columns, selectable and editable Quick Look Markdown, an embedded zsh terminal, and batch image compression." />
-  <meta name="theme-color" content="#07070a" />
+  <title>FinderBreck: a Mac file browser for web work</title>
+  <meta name="description" content="FinderBreck is a free Mac file browser with two panes, an editable Quick Look, a built-in terminal and eleven ways to copy a path. For macOS 14 and later." />
+  <meta name="theme-color" content="#0a0a0e" />
+  <meta name="color-scheme" content="dark" />
   <link rel="icon" type="image/png" href="assets/favicon.png?v=2" />
   <link rel="apple-touch-icon" href="assets/app-icon.png?v=2" />
-  <meta property="og:title" content="FinderBreck — Native macOS File Browser" />
-  <meta property="og:description" content="Dual panes, editable Quick Look Markdown, an embedded zsh terminal, and batch image compression in one native SwiftUI macOS app." />
-  <meta property="og:image" content="https://finderbreck.app/assets/shots/3-terminal-palette.webp" />
+  <meta property="og:title" content="FinderBreck: Finder, rebuilt for web work" />
+  <meta property="og:description" content="A free Mac file browser with two panes, an editable Quick Look, a built-in terminal and eleven ways to copy a path." />
+  <meta property="og:image" content="https://finderbreck.app/assets/og-2.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://finderbreck.app/" />
   <meta property="og:type" content="website" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="app.js" defer></script>
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/shots/1-columns-inspector.webp" as="image" type="image/webp" fetchpriority="high" />
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="styles.css?v=4" />
+  <script src="app.js?v=4" defer></script>
 </head>
 <body id="top">
-  <!-- Ambient Background Architecture -->
-  <div class="bg-atmosphere" aria-hidden="true">
-    <div class="bg-orb bg-orb-top"></div>
-    <div class="bg-grid"></div>
-  </div>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <!-- Sticky Glass Navigation -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#top" aria-label="FinderBreck home">
-        <img src="assets/app-icon.png?v=2" alt="" width="34" height="34" />
-        <span class="brand-name">FinderBreck</span>
-        <span class="version-chip">v0.1.13</span>
+  <header class="bar">
+    <div class="wrap bar-in">
+      <a class="brand" href="#top" aria-label="FinderBreck, back to top">
+        <img src="assets/favicon.png?v=2" alt="" width="28" height="28" />
+        <span>FinderBreck</span>
       </a>
-
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#compare">Views</a>
-        <a href="#quicklook">Quick Look</a>
-        <a href="#utilities">Utilities</a>
+      <nav class="bar-nav" aria-label="Primary">
+        <a href="#tour">Tour</a>
+        <a href="#web">Web work</a>
         <a href="#shortcuts">Shortcuts</a>
-        <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/dbreck/finderbreck" rel="noopener">GitHub</a>
       </nav>
-
-      <div class="topbar-actions">
-        <a class="btn btn-pink btn-sm" href="/download">
-          <span>Download</span>
-        </a>
-        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu" data-menu-toggle>
-          <span></span><span></span>
-        </button>
-      </div>
-    </div>
-
-    <div class="mobile-menu" id="mobile-menu" hidden>
-      <a href="#compare">Views</a>
-      <a href="#quicklook">Quick Look</a>
-      <a href="#utilities">Utilities</a>
-      <a href="#shortcuts">Shortcuts</a>
-      <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn btn-pink" href="/download">Download DMG (v0.1.13)</a>
+      <a class="btn btn-primary btn-s" href="/download">Download</a>
     </div>
   </header>
 
-  <main>
-    <!-- ===================================================
-         CHAPTER 1 — HERO & INTERACTIVE 5-MODE APP STAGE
-         =================================================== -->
-    <section class="hero" aria-label="FinderBreck overview">
-      <div class="container hero-header">
-        <a class="release-pill" href="#quicklook">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          <span><strong>New in v0.1.13</strong> — New FB monogram icon &amp; editable Quick Look Markdown</span>
-          <span class="pill-arrow" aria-hidden="true">→</span>
-        </a>
-
-        <h1 class="hero-title">
-          The macOS file browser<br />
-          built to <span class="pink-gradient">fly.</span>
-        </h1>
-
-        <p class="hero-subtitle">
-          Dual panes, Miller columns, inline Quick Look Markdown editing, an embedded zsh terminal, and batch image compression—crafted in native SwiftUI &amp; AppKit.
-        </p>
-
-        <div class="hero-cta-row">
-          <a class="btn btn-pink btn-lg" href="/download">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download for macOS</span>
-          </a>
-          <a class="btn btn-glass btn-lg" href="#quicklook">
-            <span>Try Quick Look Editor</span>
-          </a>
+  <main id="main">
+    <!-- Hero: headline, download, and the one explorable window -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-top">
+        <h1 id="hero-title">Finder, rebuilt <br class="br-wide" />for web&nbsp;work.</h1>
+        <div class="hero-side">
+          <p class="hero-sub">A Mac file browser with two panes, an editable Quick Look, a terminal and eleven ways to copy a&nbsp;path.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="/download">Download for Mac</a>
+            <a class="link" href="https://github.com/dbreck/finderbreck" rel="noopener">Source on GitHub</a>
+          </div>
+          <p class="hero-note">Free. Runs on macOS 14 or later, Apple silicon and&nbsp;Intel.</p>
         </div>
-
-        <p class="hero-trust">
-          Universal (Apple Silicon &amp; Intel) · macOS 14+ · Signed &amp; Apple Notarized · Free &amp; MIT
-        </p>
       </div>
 
-      <!-- Interactive 5-Mode Hero Stage -->
-      <div class="container hero-stage-wrap">
-        <div class="stage-switcher" role="tablist" aria-label="Preview FinderBreck views" data-hero-tabs>
-          <span class="stage-indicator" aria-hidden="true" data-hero-indicator></span>
-          <button type="button" class="stage-pill is-active" role="tab" aria-selected="true" data-hero-idx="0">Terminal &amp; Palette</button>
-          <button type="button" class="stage-pill" role="tab" aria-selected="false" data-hero-idx="1">Columns &amp; Inspector</button>
-          <button type="button" class="stage-pill" role="tab" aria-selected="false" data-hero-idx="2">Dual-Pane List</button>
-          <button type="button" class="stage-pill" role="tab" aria-selected="false" data-hero-idx="3">Quick Look Markdown</button>
-          <button type="button" class="stage-pill" role="tab" aria-selected="false" data-hero-idx="4">View Options</button>
+      <div class="wrap stage" id="tour" data-stage>
+        <h2 class="sr-only">A tour of the FinderBreck window</h2>
+
+        <div class="parts" role="tablist" aria-label="Parts of the window" aria-orientation="vertical" data-parts>
+          <button type="button" class="part is-on" role="tab" id="part-window" aria-selected="true" aria-controls="stage-frame" data-part="window"><span data-label="Whole window">Whole window</span></button>
+          <button type="button" class="part" role="tab" id="part-favorites" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="favorites"><span data-label="Favorites">Favorites</span></button>
+          <button type="button" class="part" role="tab" id="part-tabs" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="tabs"><span data-label="Tabs and path bar">Tabs and path bar</span><kbd aria-hidden="true">⌘T</kbd></button>
+          <button type="button" class="part" role="tab" id="part-columns" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="columns"><span data-label="Columns">Columns</span><kbd aria-hidden="true">⌘3</kbd></button>
+          <button type="button" class="part" role="tab" id="part-inspector" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="inspector"><span data-label="Inspector">Inspector</span><kbd aria-hidden="true">⌥⌘I</kbd></button>
+          <button type="button" class="part" role="tab" id="part-panes" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="panes"><span data-label="Two panes">Two panes</span><kbd aria-hidden="true">⇧⌘D</kbd></button>
+          <button type="button" class="part" role="tab" id="part-jump" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="jump"><span data-label="Jump To">Jump To</span><kbd aria-hidden="true">⌘K</kbd></button>
+          <button type="button" class="part" role="tab" id="part-terminal" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="terminal"><span data-label="Terminal">Terminal</span><kbd aria-hidden="true">⌥⌘J</kbd></button>
+          <button type="button" class="part" role="tab" id="part-quicklook" aria-selected="false" aria-controls="stage-frame" tabindex="-1" data-part="quicklook"><span data-label="Quick Look">Quick Look</span><kbd aria-hidden="true">Space</kbd></button>
         </div>
 
-        <div class="hero-stage-card" data-tilt-stage>
-          <div class="stage-glow" aria-hidden="true"></div>
-          <div class="stage-screen" data-hero-screen>
-            <img
-              class="stage-shot is-visible"
-              src="assets/shots/3-terminal-palette.webp"
-              alt="FinderBreck showing the Command Palette and embedded zsh terminal drawer"
-              width="2880"
-              height="1720"
-              fetchpriority="high"
-              data-hero-shot="0"
-            />
-            <img
-              class="stage-shot"
-              src="assets/shots/1-columns-inspector.webp"
-              alt="FinderBreck in Miller Columns view with Media Inspector and extracted color swatches"
-              width="2880"
-              height="1720"
-              loading="lazy"
-              data-hero-shot="1"
-            />
-            <img
-              class="stage-shot"
-              src="assets/shots/2-dual-list.webp"
-              alt="FinderBreck in Dual-Pane List view comparing two project folders side by side"
-              width="2880"
-              height="1720"
-              loading="lazy"
-              data-hero-shot="2"
-            />
-            <img
-              class="stage-shot stage-shot-contain"
-              src="assets/shots/4-quicklook-markdown.webp"
-              alt="FinderBreck Quick Look panel in live Markdown edit mode with formatting toolbar"
-              width="1840"
-              height="1304"
-              loading="lazy"
-              data-hero-shot="3"
-            />
-            <img
-              class="stage-shot stage-shot-contain"
-              src="assets/shots/5-view-options.webp"
-              alt="FinderBreck View Options popover showing columns, icon scale, and sorting settings"
-              width="720"
-              height="1332"
-              loading="lazy"
-              data-hero-shot="4"
-            />
-          </div>
-          <div class="stage-caption-bar">
-            <p class="stage-caption" data-hero-caption>Press <kbd>⌘K</kbd> for the Command Palette or <kbd>⌃`</kbd> for an embedded zsh terminal that tracks your active folder.</p>
-            <span class="stage-kbd-hint">Keys <kbd>1</kbd>–<kbd>5</kbd> to switch</span>
+        <div class="stage-screen">
+          <span class="stage-glow" data-glow aria-hidden="true"></span>
+          <div class="stage-frame" role="tabpanel" id="stage-frame" aria-labelledby="part-window" data-frame>
+            <div class="stage-lens" data-lens>
+              <img class="shot is-on" data-shot="columns" src="assets/shots/1-columns-inspector.webp" alt="FinderBreck in column view: a favorites sidebar, three tabs, a clickable path bar, three columns of a theme folder, and an Inspector showing an image with its color palette." width="2880" height="1720" fetchpriority="high" decoding="async" />
+              <img class="shot" data-shot="panes" data-src="assets/shots/2-dual-list.webp" alt="FinderBreck with two panes: a list view of a theme folder on the left and an icon view of its assets folder on the right." width="2880" height="1720" decoding="async" />
+              <img class="shot" data-shot="palette" data-src="assets/shots/3-terminal-palette.webp" alt="FinderBreck with the Jump To palette open over the file list, and a terminal docked along the bottom of the window." width="2880" height="1720" decoding="async" />
+              <img class="shot" data-shot="quicklook" data-src="assets/shots/4-quicklook-markdown.webp" alt="The FinderBreck Quick Look panel showing a formatted Markdown file, with Formatted, Raw, Copy, Edit and Open buttons along the bottom." width="1840" height="1304" decoding="async" />
+              <span class="stage-mark" data-mark aria-hidden="true"></span>
+            </div>
           </div>
         </div>
 
-        <!-- Hardware Telemetry Strip -->
-        <dl class="telemetry-bar" aria-label="Performance and engineering facts">
-          <div>
-            <dt>Cold launch</dt>
-            <dd>6 ms</dd>
-          </div>
-          <div>
-            <dt>Idle CPU</dt>
-            <dd>0.0%</dd>
-          </div>
-          <div>
-            <dt>Unit tests</dt>
-            <dd>173</dd>
-          </div>
-          <div>
-            <dt>Copy Path formats</dt>
-            <dd>11</dd>
-          </div>
-          <div>
-            <dt>Engine</dt>
-            <dd>SwiftUI</dd>
-          </div>
-        </dl>
+        <div class="stage-note" data-note aria-live="polite">
+          <h3 data-note-title>The whole window</h3>
+          <p data-note-text>A real FinderBreck window, captured at full size.</p>
+        </div>
       </div>
     </section>
 
-    <!-- ===================================================
-         CHAPTER 2 — DRAGGABLE DUAL-PANE VS. COLUMNS COMPARE
-         =================================================== -->
-    <section class="section" id="compare" aria-labelledby="compare-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Workspace Modes</p>
-          <h2 id="compare-heading">Dual panes when you’re moving.<br />Miller columns when you’re inspecting.</h2>
-          <p class="section-lead">Drag the hot-pink seam to compare both layouts at identical Retina scale. Flip between them instantaneously with <kbd>⌥⌘P</kbd> or <kbd>⌘1–3</kbd>.</p>
+    <!-- Web work: every Copy Path format for one file, then the rest of the kit -->
+    <section class="section" id="web" aria-labelledby="web-title">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="web-title">Eleven ways to copy a&nbsp;path.</h2>
+          <p class="lead">Select a file, press <kbd>⌥⌘C</kbd>, and paste what the next tool expects. Here is one image inside a project folder, in every format FinderBreck&nbsp;copies.</p>
         </div>
 
-        <div class="compare-card">
-          <div class="compare-viewport" data-compare-viewport style="--split: 50%;">
-            <img
-              class="compare-img"
-              src="assets/shots/1-columns-inspector.webp"
-              alt="FinderBreck Columns and Media Inspector view"
-              width="2880"
-              height="1720"
-              loading="lazy"
-            />
-            <img
-              class="compare-img compare-top"
-              src="assets/shots/2-dual-list.webp"
-              alt="FinderBreck Dual-Pane List view"
-              width="2880"
-              height="1720"
-              loading="lazy"
-            />
-            <span class="compare-tag compare-tag-left">Dual-Pane List · ⌥⌘P</span>
-            <span class="compare-tag compare-tag-right">Columns &amp; Inspector · ⌘3</span>
-            <div class="compare-seam" aria-hidden="true">
-              <span class="compare-handle" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 6 2 12 8 18"/><polyline points="16 6 22 12 16 18"/></svg>
-              </span>
-            </div>
-            <input
-              class="compare-range"
-              type="range"
-              min="5"
-              max="95"
-              value="50"
-              aria-label="Compare Dual-Pane List view and Columns with Inspector view"
-              data-compare-range
-            />
-          </div>
+        <ul class="ledger" role="list" data-ledger>
+          <li><button type="button" class="row" data-copy="/Users/danny/Sites/northstar/assets/hero banner.jpg"><span class="row-name">POSIX Path</span><code>/Users/danny/Sites/northstar/assets/hero banner.jpg</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="/Users/danny/Sites/northstar/assets/hero\ banner.jpg"><span class="row-name">Terminal</span><code>/Users/danny/Sites/northstar/assets/hero\ banner.jpg</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="'/Users/danny/Sites/northstar/assets/hero banner.jpg'"><span class="row-name">Shell Escaped</span><code>'/Users/danny/Sites/northstar/assets/hero banner.jpg'</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="~/Sites/northstar/assets/hero banner.jpg"><span class="row-name">Tilde Path</span><code>~/Sites/northstar/assets/hero banner.jpg</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="file:///Users/danny/Sites/northstar/assets/hero%20banner.jpg"><span class="row-name">file:// URL</span><code>file:///Users/danny/Sites/northstar/assets/hero%20banner.jpg</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="assets/hero banner.jpg"><span class="row-name">Relative to Project</span><code>assets/hero banner.jpg</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="hero banner.jpg"><span class="row-name">Filename</span><code>hero banner.jpg</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="hero banner"><span class="row-name">Name Without Extension</span><code>hero banner</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="![hero banner](assets/hero banner.jpg)"><span class="row-name">Markdown Link</span><code>![hero banner](assets/hero banner.jpg)</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="&lt;img src=&quot;assets/hero banner.jpg&quot; alt=&quot;hero banner&quot; /&gt;"><span class="row-name">HTML Snippet</span><code>&lt;img src="assets/hero banner.jpg" alt="hero banner" /&gt;</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+          <li><button type="button" class="row" data-copy="url('./assets/hero banner.jpg')"><span class="row-name">CSS url()</span><code>url('./assets/hero banner.jpg')</code><span class="row-act" aria-hidden="true">Copy</span></button></li>
+        </ul>
+        <p class="ledger-foot">Click a row to copy it. A stylesheet copies as a <code>&lt;link&gt;</code> tag and a script as a <code>&lt;script&gt;</code>&nbsp;tag.</p>
+        <p class="sr-only" role="status" data-copy-status></p>
 
-          <div class="compare-footer">
-            <div class="compare-presets" role="group" aria-label="Jump comparison split">
-              <button type="button" class="chip-btn" data-compare-preset="90">Dual Pane</button>
-              <button type="button" class="chip-btn is-active" data-compare-preset="50">50 / 50</button>
-              <button type="button" class="chip-btn" data-compare-preset="10">Columns &amp; Inspector</button>
+        <div class="kit">
+          <figure class="kit-shot">
+            <div class="crop">
+              <img src="assets/shots/1-columns-inspector.webp" alt="The Inspector with an image selected: a preview, its pixel size and color profile, a six-color palette, an Optimize button and Copy Path buttons." width="2880" height="1720" loading="lazy" decoding="async" />
             </div>
-            <span class="compare-readout" data-compare-readout>50% Dual Pane · 50% Columns</span>
+            <figcaption>The Inspector, with an image selected.</figcaption>
+          </figure>
+
+          <div class="kit-body">
+            <h3 class="kit-title">The rest of the kit for building&nbsp;websites.</h3>
+            <dl class="kit-list">
+              <div>
+                <dt>Image optimizer</dt>
+                <dd>Select one image or fifty and export WebP, AVIF, HEIC, PNG, JPEG or TIFF, at full size or 2400, 1600, 1200 or 800 pixels&nbsp;wide.</dd>
+              </div>
+              <div>
+                <dt>Colors from any image</dt>
+                <dd>The Inspector pulls a palette from the selected image. Click a swatch to copy its hex value, or copy an SVG as markup or a data&nbsp;URI.</dd>
+              </div>
+              <div>
+                <dt>Git status where you are</dt>
+                <dd>The status bar shows the current branch and how many files have changed. File names can take their color from Git&nbsp;status.</dd>
+              </div>
+              <div>
+                <dt>Package scripts</dt>
+                <dd>In a folder with a package.json, the status bar lists its scripts and runs them in the terminal with npm, pnpm, yarn or&nbsp;bun.</dd>
+              </div>
+              <div>
+                <dt>WordPress sites</dt>
+                <dd>Inside a WordPress install, a status bar menu jumps around the site, and pinning a theme folder names it after the&nbsp;site.</dd>
+              </div>
+              <div>
+                <dt>Web-safe renaming</dt>
+                <dd>Batch rename has a kebab-case option, so <code>Hero Banner FINAL.png</code> becomes <code>hero-banner-final.png</code>.</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ===================================================
-         CHAPTER 3 — LIVE QUICK LOOK MARKDOWN EDITOR & GUARD
-         =================================================== -->
-    <section class="section section-ql" id="quicklook" aria-labelledby="ql-heading">
-      <div class="container ql-split">
-        <div class="ql-story">
-          <p class="eyebrow">Shipped in v0.1.12</p>
-          <h2 id="ql-heading">Press Space.<br />Select, format, save.</h2>
-          <p class="section-lead">macOS Quick Look traps your text inside a read-only glass box. FinderBreck routes Markdown, JSON, code, and plain text to a native selectable view—then turns into an inline Markdown editor on click.</p>
+    <!-- Shortcuts: the app's real menu commands and their keys -->
+    <section class="section" id="shortcuts" aria-labelledby="shortcuts-title">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="shortcuts-title">Every command has a&nbsp;key.</h2>
+          <p class="lead">FinderBreck is made to be driven from the keyboard. These are its menu commands, with the shortcuts the app really&nbsp;uses.</p>
+        </div>
 
-          <ul class="ql-points">
-            <li>
-              <strong>Formatted &amp; Raw views</strong>
-              <span>Copy clean plain text with <kbd>⌘C</kbd> or search inside any preview with <kbd>⌘F</kbd>.</span>
-            </li>
-            <li>
-              <strong>One-click Edit → Save</strong>
-              <span>Formatting bar for H1–H3, bold, italic, code, checklists, and links. <kbd>⌘S</kbd> writes atomically.</span>
-            </li>
-            <li>
-              <strong>FileStamp overwrite protection</strong>
-              <span>Checks inode, timestamp, and byte length before saving—never clobbers edits made by another app.</span>
-            </li>
+        <div class="menus">
+          <div class="menu">
+            <h3>File</h3>
+            <ul role="list">
+              <li><span>New Tab</span><kbd>⌘T</kbd></li>
+              <li><span>New Folder</span><kbd>⇧⌘N</kbd></li>
+              <li><span>New Folder with Selection</span><kbd>⌃⌘N</kbd></li>
+              <li><span>Open Folder</span><kbd>⇧⌘O</kbd></li>
+              <li><span>Quick Look</span><kbd>Space</kbd></li>
+              <li><span>Duplicate</span><kbd>⌘D</kbd></li>
+              <li><span>Add to Favorites</span><kbd>⌃⌘T</kbd></li>
+              <li><span>Move to Trash</span><kbd>⌘⌫</kbd></li>
+              <li><span>Delete Immediately</span><kbd>⌥⌘⌫</kbd></li>
+              <li><span>Reopen Closed Tab</span><kbd>⇧⌘T</kbd></li>
+            </ul>
+          </div>
+
+          <div class="menu">
+            <h3>Edit</h3>
+            <ul role="list">
+              <li><span>Copy Path</span><kbd>⌥⌘C</kbd></li>
+              <li><span>Copy Path for the Terminal</span><kbd>⇧⌥⌘C</kbd></li>
+              <li><span>Move Copied Files Here</span><kbd>⌥⌘V</kbd></li>
+              <li><span>Paste with Options</span><kbd>⇧⌘V</kbd></li>
+              <li><span>Undo</span><kbd>⌘Z</kbd></li>
+            </ul>
+            <h3>In Quick Look</h3>
+            <ul role="list">
+              <li><span>Save</span><kbd>⌘S</kbd></li>
+              <li><span>Find</span><kbd>⌘F</kbd></li>
+              <li><span>Bold</span><kbd>⌘B</kbd></li>
+              <li><span>Inline Code</span><kbd>⌘E</kbd></li>
+            </ul>
+          </div>
+
+          <div class="menu">
+            <h3>View</h3>
+            <ul role="list">
+              <li><span>as Icons</span><kbd>⌘1</kbd></li>
+              <li><span>as List</span><kbd>⌘2</kbd></li>
+              <li><span>as Columns</span><kbd>⌘3</kbd></li>
+              <li><span>Two Panes</span><kbd>⇧⌘D</kbd></li>
+              <li><span>Inspector</span><kbd>⌥⌘I</kbd></li>
+              <li><span>Terminal</span><kbd>⌥⌘J</kbd></li>
+              <li><span>View Options</span><kbd>⌘J</kbd></li>
+              <li><span>Show Hidden Files</span><kbd>⇧⌘.</kbd></li>
+              <li><span>Zoom In</span><kbd>⌘+</kbd></li>
+              <li><span>Refresh</span><kbd>⌘R</kbd></li>
+            </ul>
+          </div>
+
+          <div class="menu">
+            <h3>Go</h3>
+            <ul role="list">
+              <li><span>Jump To</span><kbd>⌘K</kbd></li>
+              <li><span>Go to Folder</span><kbd>⇧⌘G</kbd></li>
+              <li><span>Filter This Folder</span><kbd>⌥⌘F</kbd></li>
+              <li><span>Find Files</span><kbd>⌘F</kbd></li>
+              <li><span>Back</span><kbd>⌘[</kbd></li>
+              <li><span>Forward</span><kbd>⌘]</kbd></li>
+              <li><span>Enclosing Folder</span><kbd>⌘↑</kbd></li>
+              <li><span>Next Tab</span><kbd>⌃⇥</kbd></li>
+              <li><span>Other Pane</span><kbd>⌃`</kbd></li>
+              <li><span>Downloads</span><kbd>⌥⌘L</kbd></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="also">
+          <h3>Also built in</h3>
+          <ul role="list">
+            <li>Batch rename</li>
+            <li>Folder sync and merge</li>
+            <li>Transfer queue with undo</li>
+            <li>Find duplicates</li>
+            <li>Folder sizes</li>
+            <li>Checksums, MD5 to SHA-512</li>
+            <li>ZIP and TAR archives</li>
+            <li>Compare two files</li>
+            <li>Text and hex editors</li>
+            <li>Finder tags</li>
+            <li>Permissions</li>
+            <li>Trash manager</li>
+            <li>Saved searches</li>
+            <li>Tab sets</li>
+            <li>Bookmark bar</li>
+            <li>Import from Path Finder</li>
           </ul>
-
-          <button type="button" class="shot-preview-trigger" data-lightbox-open="assets/shots/4-quicklook-markdown.webp">
-            <img src="assets/shots/4-quicklook-markdown.webp" alt="Real macOS Quick Look Markdown editor screenshot" width="1840" height="1304" loading="lazy" />
-            <span>
-              <strong>Inspect real macOS capture</strong>
-              <em>Click to view full Retina screenshot</em>
-            </span>
-          </button>
         </div>
+      </div>
+    </section>
 
-        <!-- Live Interactive Quick Look HUD -->
-        <div class="ql-workbench" data-ql-demo>
-          <header class="ql-chrome">
-            <div class="ql-title-group">
-              <span class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="ql-file">README.md</span>
-              <span class="ql-badge-sample">Live Demo</span>
-              <span class="ql-dirty" data-ql-dirty hidden>● Edited</span>
-            </div>
-
-            <div class="ql-controls">
-              <div class="ql-segment" role="group" aria-label="Preview mode">
-                <button type="button" class="ql-seg-btn is-active" data-ql-mode="formatted" aria-pressed="true">Formatted</button>
-                <button type="button" class="ql-seg-btn" data-ql-mode="raw" aria-pressed="false">Raw</button>
-              </div>
-              <button type="button" class="ql-btn" data-ql-copy>Copy</button>
-              <button type="button" class="ql-btn ql-btn-pink" data-ql-toggle-edit>Edit</button>
-            </div>
-          </header>
-
-          <div class="ql-toolbar" data-ql-toolbar hidden role="toolbar" aria-label="Markdown formatting">
-            <button type="button" class="ql-tool" data-md-action="h2">H2</button>
-            <button type="button" class="ql-tool" data-md-action="bold"><strong>B</strong></button>
-            <button type="button" class="ql-tool" data-md-action="italic"><em>I</em></button>
-            <button type="button" class="ql-tool" data-md-action="code">Code</button>
-            <button type="button" class="ql-tool" data-md-action="checklist">Checklist</button>
-            <button type="button" class="ql-tool" data-md-action="link">Link</button>
+    <!-- Download -->
+    <section class="section download" id="download" aria-labelledby="download-title">
+      <div class="wrap download-grid">
+        <div class="download-body">
+          <h2 id="download-title">Download FinderBreck for&nbsp;Mac.</h2>
+          <p class="lead">Version <span data-release="version">0.1.13</span>, released <span data-release="date">December 25, 2026</span>. Open the disk image and drag FinderBreck to&nbsp;Applications.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="/download">Download DMG</a>
+            <a class="btn btn-quiet" href="/download/zip">Download ZIP</a>
+            <a class="link" href="https://github.com/dbreck/finderbreck/releases/tag/v0.1.13" rel="noopener" data-release="notes">Release notes</a>
           </div>
 
-          <div class="ql-canvas">
-            <div class="ql-preview" data-ql-formatted tabindex="0" aria-label="Selectable formatted Markdown preview"></div>
-            <textarea
-              class="ql-textarea"
-              data-ql-editor
-              hidden
-              spellcheck="false"
-              aria-label="Edit sample Markdown file"
-            ></textarea>
+          <dl class="facts">
+            <div><dt>Requires</dt><dd>macOS 14 or later</dd></div>
+            <div><dt>Runs on</dt><dd>Apple silicon and Intel</dd></div>
+            <div><dt>Signed</dt><dd>Developer ID, notarized by Apple</dd></div>
+            <div><dt>Price</dt><dd>Free</dd></div>
+            <div><dt>Download size</dt><dd data-release="size">13 MB</dd></div>
+            <div><dt>Default file browser</dt><dd>One switch in Settings sends “Show in Finder” to FinderBreck</dd></div>
+          </dl>
+
+          <div class="sum">
+            <p class="sum-label">SHA-256 of the disk image</p>
+            <code data-release="sum">42acf7009a27ec2fee11bc4860bb9175558754af61c94136ad065a6935b9dc35</code>
+            <button type="button" class="btn btn-quiet btn-s" data-copy="42acf7009a27ec2fee11bc4860bb9175558754af61c94136ad065a6935b9dc35" data-copy-label="Copy checksum" data-release="sum-copy">Copy checksum</button>
           </div>
-
-          <footer class="ql-statusbar">
-            <span class="ql-status-msg" data-ql-status role="status" aria-live="polite">Select any text above, or click Edit to try inline Markdown formatting.</span>
-            <div class="ql-status-actions">
-              <button type="button" class="ql-mini-btn" data-ql-conflict>Simulate external edit</button>
-              <button type="button" class="ql-mini-btn" data-ql-reset>Reset</button>
-            </div>
-          </footer>
         </div>
-      </div>
-    </section>
-
-    <!-- ===================================================
-         CHAPTER 4 — INTERACTIVE 12-COLUMN OBSIDIAN BENTO
-         =================================================== -->
-    <section class="section" id="utilities" aria-labelledby="utilities-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Built-In Power Tools</p>
-          <h2 id="utilities-heading">Every utility you usually open<br />three other apps for.</h2>
-        </div>
-
-        <div class="bento-grid" data-bento>
-          <!-- Card 1 (7 cols): Interactive 11 Copy Path Formats -->
-          <article class="bento-card span-7">
-            <div class="bento-head">
-              <h3>11 Copy Path Formats</h3>
-              <p>Copy any selected file or folder formatted for terminals, docs, JSON, or shell scripts in one keystroke (<kbd>⇧⌘C</kbd>).</p>
-            </div>
-            <div class="path-chips" role="group" aria-label="Select copy path format" data-path-chips></div>
-            <div class="code-well">
-              <code data-path-output></code>
-              <button type="button" class="well-copy-btn" data-path-copy>Copy</button>
-            </div>
-          </article>
-
-          <!-- Card 2 (5 cols): Interactive Media Inspector & Color Swatches -->
-          <article class="bento-card span-5">
-            <div class="bento-head">
-              <h3>Media Inspector &amp; Swatches</h3>
-              <p>Instant dimensions, Display P3 profile, EXIF, and extracted image colors you can click to copy.</p>
-            </div>
-            <div class="swatch-grid" role="group" aria-label="Extracted sample swatches" data-swatches>
-              <button type="button" class="swatch-btn" data-hex="#FF2486" style="--sw: #FF2486;"><span>#FF2486</span></button>
-              <button type="button" class="swatch-btn" data-hex="#FF78C2" style="--sw: #FF78C2;"><span>#FF78C2</span></button>
-              <button type="button" class="swatch-btn" data-hex="#F59E0B" style="--sw: #F59E0B;"><span>#F59E0B</span></button>
-              <button type="button" class="swatch-btn" data-hex="#22D3EE" style="--sw: #22D3EE;"><span>#22D3EE</span></button>
-              <button type="button" class="swatch-btn" data-hex="#F4F4F8" style="--sw: #F4F4F8;"><span>#F4F4F8</span></button>
-            </div>
-            <p class="bento-status" data-swatch-status role="status" aria-live="polite">2880 × 1720 · Display P3 · 144 DPI · Click any swatch to copy</p>
-          </article>
-
-          <!-- Card 3 (7 cols): Interactive Live Command Palette -->
-          <article class="bento-card span-7">
-            <div class="bento-head">
-              <h3>Command Palette &amp; Embedded zsh Terminal</h3>
-              <p>Jump to any folder, trigger actions with <kbd>⌘K</kbd>, or slide open a folder-synced zsh terminal drawer with <kbd>⌃`</kbd>. Try filtering below:</p>
-            </div>
-            <div class="palette-sim" data-palette-sim>
-              <div class="palette-input-row">
-                <span class="palette-prompt" aria-hidden="true">⌘</span>
-                <input
-                  type="text"
-                  class="palette-input"
-                  placeholder="Type a command (try: dual, webp, git, sync, quick look)..."
-                  aria-label="Filter sample FinderBreck commands"
-                  data-palette-input
-                />
-              </div>
-              <ul class="palette-list" data-palette-list></ul>
-            </div>
-          </article>
-
-          <!-- Card 4 (5 cols): Per-View Options Popover -->
-          <article class="bento-card span-5 bento-view-options">
-            <div class="bento-head">
-              <h3>Per-View Geometry (<kbd>⌘J</kbd>)</h3>
-              <p>List columns, icon scale, preview width, and folder-first sorting save independently per view mode.</p>
-            </div>
-            <figure class="popover-well">
-              <img src="assets/shots/5-view-options.webp" alt="FinderBreck View Options popover" width="720" height="1332" loading="lazy" />
-            </figure>
-          </article>
-
-          <!-- Card 5 (4 cols): Batch Image Optimizer -->
-          <article class="bento-card span-4">
-            <span class="bento-icon" aria-hidden="true">◈</span>
-            <h3>Batch Image Optimizer</h3>
-            <p>Select one image or fifty, right-click, and encode straight to WebP, AVIF, PNG, or JPEG with resize presets.</p>
-          </article>
-
-          <!-- Card 6 (4 cols): Git & Local WP Aware -->
-          <article class="bento-card span-4">
-            <span class="bento-icon" aria-hidden="true">⎇</span>
-            <h3>Git &amp; Local WP Aware</h3>
-            <p>See active branch badges and dirty-file counts inside repositories, plus one-click sidebar jumps to Local WP sites.</p>
-          </article>
-
-          <!-- Card 7 (4 cols): FolderSync & Default Browser -->
-          <article class="bento-card span-4">
-            <span class="bento-icon" aria-hidden="true">⇄</span>
-            <h3>FolderSync &amp; Default Handler</h3>
-            <p>Compare and mirror two directories side by side, type to filter instantly, and register FinderBreck system-wide.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================
-         CHAPTER 5 — MACHINED OBSIDIAN KEYBOARD BOARD
-         =================================================== -->
-    <section class="section" id="shortcuts" aria-labelledby="shortcuts-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Keyboard First</p>
-          <h2 id="shortcuts-heading">Keep both hands on the keys.</h2>
-        </div>
-
-        <dl class="keycap-grid">
-          <div class="keycap-item"><dt><kbd>Space</kbd></dt><dd>Quick Look &amp; Markdown editor</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘K</kbd></dt><dd>Open Command Palette</dd></div>
-          <div class="keycap-item"><dt><kbd>⌃`</kbd></dt><dd>Toggle embedded zsh terminal</dd></div>
-          <div class="keycap-item"><dt><kbd>⌥⌘P</kbd></dt><dd>Toggle Dual-Pane split</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘1–3</kbd></dt><dd>Icons, List, or Columns</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘J</kbd></dt><dd>View Options popover</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘T</kbd></dt><dd>New folder tab</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘I</kbd></dt><dd>Toggle Media Inspector</dd></div>
-          <div class="keycap-item"><dt><kbd>⇧⌘C</kbd></dt><dd>Copy path in active format</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘F</kbd></dt><dd>Find in folder or Quick Look</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘S</kbd></dt><dd>Save Quick Look edit safely</dd></div>
-          <div class="keycap-item"><dt><kbd>⌘B / ⌘I</kbd></dt><dd>Bold &amp; italic in Markdown</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- ===================================================
-         CHAPTER 6 — GRAND FINALE DOWNLOAD STAGE
-         =================================================== -->
-    <section class="section section-finale" id="download" aria-labelledby="download-heading">
-      <div class="container finale-card">
-        <div class="finale-glow" aria-hidden="true"></div>
-        <img class="finale-icon" src="assets/app-icon.png?v=2" alt="FinderBreck macOS application icon" width="128" height="128" loading="lazy" />
-        <h2 id="download-heading">Ready to replace Finder?</h2>
-        <p class="finale-sub">FinderBreck v0.1.13 (Build 14) · Signed with Developer ID and Apple notarized · Universal binary for Apple Silicon &amp; Intel Macs on macOS 14+.</p>
-
-        <div class="finale-actions">
-          <a class="btn btn-pink btn-lg" href="/download">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download DMG</span>
-          </a>
-          <a class="btn btn-glass btn-lg" href="/download/zip">Download ZIP</a>
-          <a class="btn btn-glass btn-lg" href="https://github.com/dbreck/finderbreck/releases/tag/v0.1.13" target="_blank" rel="noopener">Release Notes</a>
-        </div>
-
-        <div class="sha-strip">
-          <span>DMG SHA-256</span>
-          <code title="42acf7009a27ec2fee11bc4860bb9175558754af61c94136ad065a6935b9dc35">42acf7009a27ec2fee11bc4860bb9175…35b9dc35</code>
-          <button
-            type="button"
-            class="well-copy-btn"
-            data-copy-text="42acf7009a27ec2fee11bc4860bb9175558754af61c94136ad065a6935b9dc35"
-          >Copy SHA</button>
-        </div>
+        <span class="download-art"><img class="download-icon" src="assets/app-icon.png?v=2" alt="The FinderBreck app icon, a pink letter B with a titanium spine on a black tile." width="512" height="512" loading="lazy" decoding="async" /></span>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <img src="assets/app-icon.png?v=2" alt="" width="24" height="24" />
-        <span>FinderBreck · Built in SwiftUI &amp; AppKit by Danny Breckenridge</span>
-      </div>
-      <div class="footer-links">
-        <a href="https://github.com/dbreck/finderbreck" target="_blank" rel="noopener">GitHub (MIT)</a>
-        <a href="https://github.com/dbreck/finderbreck/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="#top">Back to top ↑</a>
-      </div>
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <p>FinderBreck is built by Danny Breckenridge.</p>
+      <nav class="foot-nav" aria-label="Footer">
+        <a href="#tour">Tour</a>
+        <a href="#web">Web work</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="https://github.com/dbreck/finderbreck" rel="noopener">GitHub</a>
+        <a href="https://github.com/dbreck/finderbreck/releases" rel="noopener">Releases</a>
+      </nav>
     </div>
   </footer>
-
-  <!-- Full-size Retina Screenshot Lightbox -->
-  <dialog class="lightbox" data-lightbox aria-label="Full resolution screenshot preview">
-    <button type="button" class="lightbox-close" data-lightbox-close aria-label="Close preview">✕</button>
-    <img src="" alt="Full resolution FinderBreck capture" data-lightbox-img />
-  </dialog>
 </body>
 </html>

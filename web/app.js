@@ -1,463 +1,410 @@
 (() => {
   'use strict';
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* =======================================================
-     1. Mobile Navigation Drawer
+     1. The stage: one real window you can look around in.
+        Each part names a capture and the region of it to show.
+        Regions are fractions of the capture: [x, y, width, height].
      ======================================================= */
-  const menuToggle = document.querySelector('[data-menu-toggle]');
-  const mobileMenu = document.getElementById('mobile-menu');
-  if (menuToggle && mobileMenu) {
-    menuToggle.addEventListener('click', () => {
-      const open = mobileMenu.hidden;
-      mobileMenu.hidden = !open;
-      menuToggle.setAttribute('aria-expanded', String(open));
-    });
-    mobileMenu.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        mobileMenu.hidden = true;
-        menuToggle.setAttribute('aria-expanded', 'false');
-      });
-    });
-  }
-
-  /* =======================================================
-     2. Hero 5-Mode Interactive Stage + Sliding Pink Pill
-     ======================================================= */
-  const HERO_CAPTIONS = [
-    'Press <kbd>⌘K</kbd> for the Command Palette or <kbd>⌃`</kbd> for an embedded zsh terminal that tracks your active folder.',
-    'Navigate deeply nested folders in Miller Columns with live pixel dimensions, EXIF, and extracted color swatches pinned on the right.',
-    'Split any tab into two independent panes with <kbd>⌥⌘P</kbd> to copy, compare, or run FolderSync side by side.',
-    'Press <kbd>Space</kbd> on any Markdown file to select text, toggle Formatted/Raw, or click Edit to format and save in place.',
-    'Press <kbd>⌘J</kbd> to tune list columns, icon size, preview width, and folder-first sorting independently per view mode.'
-  ];
-
-  const heroTabWrap = document.querySelector('[data-hero-tabs]');
-  const heroIndicator = document.querySelector('[data-hero-indicator]');
-  const heroTabs = Array.from(document.querySelectorAll('[data-hero-idx]'));
-  const heroShots = Array.from(document.querySelectorAll('[data-hero-shot]'));
-  const heroCaption = document.querySelector('[data-hero-caption]');
-  let activeHeroIdx = 0;
-
-  function positionIndicator(tabEl) {
-    if (!heroIndicator || !heroTabWrap || !tabEl) return;
-    heroIndicator.style.width = `${tabEl.offsetWidth}px`;
-    heroIndicator.style.transform = `translateX(${tabEl.offsetLeft - 5}px)`;
-  }
-
-  function selectHeroMode(idx) {
-    activeHeroIdx = idx;
-    heroTabs.forEach((btn, i) => {
-      const active = i === idx;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
-      if (active) positionIndicator(btn);
-    });
-    heroShots.forEach((img, i) => {
-      img.classList.toggle('is-visible', i === idx);
-    });
-    if (heroCaption) {
-      heroCaption.innerHTML = HERO_CAPTIONS[idx] || HERO_CAPTIONS[0];
+  const PARTS = {
+    window: {
+      shot: 'columns',
+      rect: [0, 0, 1, 1],
+      pad: 0,
+      mark: false,
+      keepWhole: true,
+      title: 'The whole window',
+      text: `A real FinderBreck window, captured at full size. Pick a part, or ${window.matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} the window, for a closer look.`
+    },
+    favorites: {
+      shot: 'columns',
+      rect: [0, 0.061, 0.154, 0.4],
+      hit: [0, 0.061, 0.154, 0.939],
+      title: 'Favorites',
+      text: 'Group folders the way you work, not the way the disk is laid out. Give each one its own name, icon and color, then drag them into order.'
+    },
+    tabs: {
+      shot: 'columns',
+      rect: [0.1575, 0.064, 0.624, 0.08],
+      title: 'Tabs and path bar',
+      text: 'Every folder can live in a tab, and a tab set saves a whole row of them. Each step of the path bar is clickable, and <kbd>⇧⌘G</kbd> lets you type a path.'
+    },
+    columns: {
+      shot: 'columns',
+      rect: [0.1575, 0.146, 0.624, 0.255],
+      hit: [0.1575, 0.146, 0.624, 0.79],
+      title: 'Columns',
+      text: 'Miller columns with a count on every header. Icon and list views are one key away with <kbd>⌘1</kbd> and <kbd>⌘2</kbd>, and a folder can remember its own view.'
+    },
+    inspector: {
+      shot: 'columns',
+      rect: [0.785, 0.064, 0.215, 0.5],
+      hit: [0.785, 0.064, 0.215, 0.936],
+      title: 'Inspector',
+      text: 'Select an image to see its pixel size, aspect ratio, DPI and color profile. The palette comes from the image itself: click a swatch to copy its hex value.'
+    },
+    panes: {
+      shot: 'panes',
+      rect: [0.1575, 0.064, 0.8425, 0.46],
+      hit: [0.1575, 0.064, 0.8425, 0.9],
+      keepWhole: true,
+      title: 'Two panes',
+      text: 'Split any window into two panes, side by side or stacked. Each pane keeps its own tabs and its own view, and <kbd>⌃`</kbd> moves between them.'
+    },
+    jump: {
+      shot: 'palette',
+      rect: [0.278, 0.1445, 0.444, 0.511],
+      title: 'Jump To',
+      text: 'Press <kbd>⌘K</kbd> and type. Jump To searches favorites, recent folders, open tabs and commands, then opens the result here, in a new tab or in the other pane.'
+    },
+    terminal: {
+      shot: 'palette',
+      rect: [0.156, 0.683, 0.625, 0.266],
+      title: 'Terminal',
+      text: 'A zsh terminal docked under your files. With Follow folder on, it changes directory as you browse, and only while the prompt is idle.'
+    },
+    quicklook: {
+      shot: 'quicklook',
+      rect: [0, 0, 1, 1],
+      pad: 14,
+      mark: false,
+      title: 'Quick Look',
+      text: 'Press <kbd>Space</kbd> on Markdown, code or plain text. Select and copy what you see, switch between Formatted and Raw, or press Edit to format and save in place.'
     }
-  }
+  };
 
-  if (heroTabs.length) {
-    heroTabs.forEach((btn, idx) => {
-      btn.addEventListener('click', () => selectHeroMode(idx));
-    });
-    window.addEventListener('resize', () => positionIndicator(heroTabs[activeHeroIdx]));
-    requestAnimationFrame(() => positionIndicator(heroTabs[0]));
+  // Scales are CSS pixels per capture pixel; 0.5 is the app at its real size.
+  const MAX_SCALE = 0.72;
+  const READABLE = 0.4;
+  // The camera move takes 500ms (--move in the stylesheet) and covers most of its
+  // distance early, so the pink frame can start to fade in at 300ms as it settles.
+  const MARK_DELAY = 300;
+  // How far the light behind the window leans toward the part in view, as a
+  // percentage of the light's own size for a part at the window's very edge.
+  const LIGHT_REACH = 8;
 
-    // Keys 1-5 switch hero view when not typing in an input/textarea
-    window.addEventListener('keydown', (e) => {
-      const tag = (document.activeElement?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
-      const num = Number(e.key);
-      if (num >= 1 && num <= heroTabs.length) {
-        selectHeroMode(num - 1);
+  const stage = document.querySelector('[data-stage]');
+  if (stage) {
+    const frame = stage.querySelector('[data-frame]');
+    const lens = stage.querySelector('[data-lens]');
+    const mark = stage.querySelector('[data-mark]');
+    const glow = stage.querySelector('[data-glow]');
+    const tablist = stage.querySelector('[data-parts]');
+    const tabs = Array.from(stage.querySelectorAll('[data-part]'));
+    const noteTitle = stage.querySelector('[data-note-title]');
+    const noteText = stage.querySelector('[data-note-text]');
+    const shots = {};
+    stage.querySelectorAll('[data-shot]').forEach((img) => { shots[img.dataset.shot] = img; });
+
+    let current = 'window';
+    let wide = false; // true while a zoomed part is pulled back to its whole capture
+    let activeImg = shots.columns;
+    let geometry = null;
+    let markTimer = 0;
+
+    const natural = (img) => [Number(img.getAttribute('width')), Number(img.getAttribute('height'))];
+
+    function loadShot(img) {
+      if (img.dataset.src) {
+        img.src = img.dataset.src;
+        delete img.dataset.src;
       }
-    });
-  }
-
-  // Subtle pointer-reactive specular light + gentle optical tilt on hero stage
-  const tiltStage = document.querySelector('[data-tilt-stage]');
-  if (tiltStage && !reducedMotion && window.matchMedia('(hover: hover)').matches) {
-    tiltStage.addEventListener('pointermove', (e) => {
-      const rect = tiltStage.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / rect.width;
-      const py = (e.clientY - rect.top) / rect.height;
-      tiltStage.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-      tiltStage.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
-      const rx = (0.5 - py) * 3.2;
-      const ry = (px - 0.5) * 3.2;
-      tiltStage.style.transform = `perspective(1400px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-    });
-    tiltStage.addEventListener('pointerleave', () => {
-      tiltStage.style.transform = '';
-    });
-  }
-
-  /* =======================================================
-     3. Chapter 2: Draggable Dual-Pane vs Columns Curtain
-     ======================================================= */
-  const compareViewport = document.querySelector('[data-compare-viewport]');
-  const compareRange = document.querySelector('[data-compare-range]');
-  const compareReadout = document.querySelector('[data-compare-readout]');
-  const comparePresets = Array.from(document.querySelectorAll('[data-compare-preset]'));
-
-  function setCompareSplit(pct) {
-    const val = Math.max(5, Math.min(95, Number(pct) || 50));
-    if (compareViewport) compareViewport.style.setProperty('--split', `${val}%`);
-    if (compareRange) compareRange.value = String(val);
-    if (compareReadout) compareReadout.textContent = `${val}% Dual Pane · ${100 - val}% Columns`;
-    comparePresets.forEach((btn) => {
-      const target = Number(btn.dataset.comparePreset);
-      btn.classList.toggle('is-active', Math.abs(target - val) <= 3);
-    });
-  }
-
-  if (compareRange) {
-    compareRange.addEventListener('input', () => setCompareSplit(compareRange.value));
-    comparePresets.forEach((btn) => {
-      btn.addEventListener('click', () => setCompareSplit(btn.dataset.comparePreset));
-    });
-    setCompareSplit(50);
-  }
-
-  /* =======================================================
-     4. Chapter 3: Interactive Quick Look Markdown Workbench
-     ======================================================= */
-  const SAMPLE_MD = `## Release Notes — v0.1.13
-
-Press **Space** on any Markdown file to select text, copy cleanly, or flip straight into inline editing.
-
-### What shipped
-- Selectable \`Formatted\` and \`Raw\` Quick Look modes
-- One-click **Edit** button that turns into **Save** (\`⌘S\`)
-- Markdown formatting bar for headings, bold, italic, code, checklists, and links
-- [x] FileStamp check refuses to overwrite external changes on disk`;
-
-  const qlRoot = document.querySelector('[data-ql-demo]');
-  if (qlRoot) {
-    const formattedEl = qlRoot.querySelector('[data-ql-formatted]');
-    const editorEl = qlRoot.querySelector('[data-ql-editor]');
-    const toolbarEl = qlRoot.querySelector('[data-ql-toolbar]');
-    const dirtyEl = qlRoot.querySelector('[data-ql-dirty]');
-    const copyBtn = qlRoot.querySelector('[data-ql-copy]');
-    const toggleBtn = qlRoot.querySelector('[data-ql-toggle-edit]');
-    const modeBtns = Array.from(qlRoot.querySelectorAll('[data-ql-mode]'));
-    const mdBtns = Array.from(qlRoot.querySelectorAll('[data-md-action]'));
-    const conflictBtn = qlRoot.querySelector('[data-ql-conflict]');
-    const resetBtn = qlRoot.querySelector('[data-ql-reset]');
-    const statusEl = qlRoot.querySelector('[data-ql-status]');
-
-    let savedText = SAMPLE_MD;
-    let draftText = SAMPLE_MD;
-    let mode = 'formatted';
-    let editing = false;
-    let diskConflict = false;
-
-    function escapeHtml(str) {
-      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function inlineMd(str) {
-      return escapeHtml(str)
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-    }
+    // Where a capture sits in the frame so that `rect` is in view.
+    function fit(img, rect, pad, keepWhole) {
+      const fw = frame.clientWidth;
+      const fh = frame.clientHeight;
+      const [nw, nh] = natural(img);
+      const base = Math.min(fw / nw, fh / nh);
+      const region = rect || [0, 0, 1, 1];
+      const p = !rect ? 0 : pad === undefined ? Math.min(fw, fh) * 0.07 : pad;
+      let scale = base;
+      let fromLeft = false;
+      let fromTop = false;
 
-    function renderMarkdown(md) {
-      const lines = md.split('\n');
-      let html = '';
-      let inList = false;
-      const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
-
-      for (const line of lines) {
-        const t = line.trim();
-        if (!t) { closeList(); continue; }
-        if (t.startsWith('### ')) { closeList(); html += `<h3>${inlineMd(t.slice(4))}</h3>`; }
-        else if (t.startsWith('## ')) { closeList(); html += `<h2>${inlineMd(t.slice(3))}</h2>`; }
-        else if (/^- \[( |x|X)\] /.test(t)) {
-          if (!inList) { html += '<ul>'; inList = true; }
-          html += `<li>${t[3].toLowerCase() === 'x' ? '☑' : '☐'} ${inlineMd(t.slice(6))}</li>`;
-        } else if (t.startsWith('- ')) {
-          if (!inList) { html += '<ul>'; inList = true; }
-          html += `<li>${inlineMd(t.slice(2))}</li>`;
-        } else {
-          closeList();
-          html += `<p>${inlineMd(t)}</p>`;
+      if (rect) {
+        const whole = rect[2] === 1 && rect[3] === 1;
+        const byWidth = (fw - 2 * p) / (rect[2] * nw);
+        const byHeight = (fh - 2 * p) / (rect[3] * nh);
+        scale = Math.min(byWidth, byHeight, MAX_SCALE);
+        // On a small frame a wide or tall part would be too small to read:
+        // hold it at a readable size and show it from its top left corner.
+        if (!keepWhole && scale < READABLE * 0.8) {
+          fromLeft = byWidth < READABLE;
+          fromTop = byHeight < READABLE;
+          scale = READABLE;
         }
+        if (!whole) scale = Math.max(scale, base);
       }
-      closeList();
-      return html;
+
+      const iw = nw * scale;
+      const ih = nh * scale;
+      let tx = fromLeft ? p - region[0] * iw : fw / 2 - (region[0] + region[2] / 2) * iw;
+      let ty = fromTop ? p - region[1] * ih : fh / 2 - (region[1] + region[3] / 2) * ih;
+      tx = iw <= fw ? (fw - iw) / 2 : Math.min(0, Math.max(fw - iw, tx));
+      ty = ih <= fh ? (fh - ih) / 2 : Math.min(0, Math.max(fh - ih, ty));
+
+      return { tx, ty, iw, ih, ratio: scale / base };
     }
 
-    function setStatus(msg, tone = '') {
-      if (!statusEl) return;
-      statusEl.textContent = msg;
-      statusEl.className = `ql-status-msg${tone ? ` is-${tone}` : ''}`;
+    function place(img, g, animate) {
+      img.classList.toggle('no-move', !animate);
+      img.style.transform = `translate(${g.tx.toFixed(2)}px, ${g.ty.toFixed(2)}px) scale(${g.ratio.toFixed(4)})`;
+      if (!animate) void img.offsetWidth;
     }
 
-    function syncQuickLook() {
-      dirtyEl.hidden = draftText === savedText;
-      modeBtns.forEach((btn) => {
-        const active = btn.dataset.qlMode === mode;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', String(active));
+    // Each capture is laid out at the size that fits it whole; zooming is transform only.
+    function sizeShots() {
+      const fw = frame.clientWidth;
+      const fh = frame.clientHeight;
+      Object.values(shots).forEach((img) => {
+        const [nw, nh] = natural(img);
+        img.style.width = `${(nw * Math.min(fw / nw, fh / nh)).toFixed(2)}px`;
       });
+    }
 
-      if (editing) {
-        formattedEl.hidden = true;
-        editorEl.hidden = false;
-        editorEl.value = draftText;
-        toolbarEl.hidden = mode !== 'formatted';
-        toggleBtn.textContent = 'Save';
-      } else {
-        editorEl.hidden = true;
-        toolbarEl.hidden = true;
-        formattedEl.hidden = false;
-        toggleBtn.textContent = 'Edit';
-        if (mode === 'raw') {
-          formattedEl.classList.add('is-raw');
-          formattedEl.textContent = savedText;
-        } else {
-          formattedEl.classList.remove('is-raw');
-          formattedEl.innerHTML = renderMarkdown(savedText);
+    function show(animate) {
+      const part = PARTS[current];
+      const img = shots[part.shot];
+      const move = animate && !reduceMotion;
+      loadShot(img);
+
+      window.clearTimeout(markTimer);
+      mark.classList.remove('is-on');
+
+      if (img !== activeImg) {
+        place(img, fit(img, null), false);
+        activeImg.classList.remove('is-on');
+        img.classList.add('is-on');
+        activeImg = img;
+      }
+      Object.values(shots).forEach((shot) => shot.setAttribute('aria-hidden', String(shot !== img)));
+
+      geometry = wide ? fit(img, null) : fit(img, part.rect, part.pad, part.keepWhole);
+      place(img, geometry, move);
+      frame.classList.toggle('is-wide', wide || current === 'window');
+
+      if (glow && !reduceMotion) {
+        const [x, y, w, h] = wide ? [0, 0, 1, 1] : part.rect;
+        const lean = (start, size) => ((start + size / 2 - 0.5) * LIGHT_REACH).toFixed(2);
+        glow.style.transform = `translate(${lean(x, w)}%, ${lean(y, h)}%)`;
+      }
+
+      if (part.mark !== false) {
+        const g = geometry;
+        const [x, y, w, h] = part.rect;
+        markTimer = window.setTimeout(() => {
+          // Keep the frame a few pixels inside the stage so its edge is never clipped.
+          const inset = 4;
+          const left = Math.max(inset, g.tx + x * g.iw);
+          const top = Math.max(inset, g.ty + y * g.ih);
+          const right = Math.min(frame.clientWidth - inset, g.tx + (x + w) * g.iw);
+          const bottom = Math.min(frame.clientHeight - inset, g.ty + (y + h) * g.ih);
+          mark.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+          mark.style.width = `${(right - left).toFixed(1)}px`;
+          mark.style.height = `${(bottom - top).toFixed(1)}px`;
+          mark.classList.add('is-on');
+        }, move ? MARK_DELAY : 0);
+      }
+    }
+
+    function select(name, { animate = true, focus = false } = {}) {
+      const part = PARTS[name];
+      if (!part) return;
+      current = name;
+      wide = false;
+
+      tabs.forEach((tab) => {
+        const on = tab.dataset.part === name;
+        tab.classList.toggle('is-on', on);
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        if (on) {
+          frame.setAttribute('aria-labelledby', tab.id);
+          if (focus) tab.focus({ preventScroll: true });
+          // On small screens the list is a scrolling row: bring the selected part into it.
+          if (tablist.scrollWidth > tablist.clientWidth) {
+            tablist.scrollTo({
+              left: tab.offsetLeft - tablist.clientWidth / 2 + tab.offsetWidth / 2,
+              behavior: reduceMotion || !animate ? 'auto' : 'smooth'
+            });
+          }
         }
-      }
+      });
+
+      noteTitle.textContent = part.title;
+      noteText.innerHTML = part.text;
+      show(animate);
     }
 
-    modeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        mode = btn.dataset.qlMode;
-        syncQuickLook();
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => select(tab.dataset.part));
+    });
+
+    // Arrow keys move the selection, as they do in the app's own lists.
+    tablist.addEventListener('keydown', (event) => {
+      const index = tabs.findIndex((tab) => tab.dataset.part === current);
+      let next = -1;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      // No camera move from the keyboard: holding an arrow key should feel like a list, not a tour.
+      select(tabs[next].dataset.part, { focus: true, animate: false });
+    });
+
+    // Clicking the window: a zoomed view pulls back; a whole view zooms to the part clicked.
+    frame.addEventListener('click', (event) => {
+      if (!geometry) return;
+      if (!wide && current !== 'window') {
+        wide = true;
+        show(true);
+        return;
+      }
+      const box = frame.getBoundingClientRect();
+      const x = (event.clientX - box.left - geometry.tx) / geometry.iw;
+      const y = (event.clientY - box.top - geometry.ty) / geometry.ih;
+      const shot = PARTS[current].shot;
+      const hit = Object.keys(PARTS).find((name) => {
+        const part = PARTS[name];
+        if (name === 'window' || part.shot !== shot) return false;
+        const [rx, ry, rw, rh] = part.hit || part.rect;
+        return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
       });
+      if (hit) select(hit);
     });
 
-    editorEl.addEventListener('input', () => {
-      draftText = editorEl.value;
-      dirtyEl.hidden = draftText === savedText;
-    });
+    // Deep link: ?part=inspector opens the tour on that part.
+    const requested = new URLSearchParams(window.location.search).get('part');
+    if (requested && PARTS[requested] && requested !== 'window') {
+      loadShot(shots[PARTS[requested].shot]);
+      current = requested;
+    }
 
-    toggleBtn.addEventListener('click', () => {
-      if (!editing) {
-        editing = true;
-        draftText = savedText;
-        syncQuickLook();
-        editorEl.focus();
-        setStatus('Editing live — use the Markdown bar or type, then click Save.');
-      } else if (diskConflict) {
-        setStatus('Write blocked: FileStamp mismatch (file changed on disk). Draft preserved—click Reset to sync.', 'warn');
+    let started = false;
+    const observer = new ResizeObserver(() => {
+      sizeShots();
+      if (!started) {
+        started = true;
+        select(current, { animate: false });
       } else {
-        savedText = editorEl.value;
-        draftText = savedText;
-        editing = false;
-        syncQuickLook();
-        setStatus('Stamp verified (inode 48291). Atomic save succeeded.', 'ok');
+        show(false);
       }
     });
+    observer.observe(frame);
 
-    mdBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const action = btn.dataset.mdAction;
-        const start = editorEl.selectionStart;
-        const end = editorEl.selectionEnd;
-        const val = editorEl.value;
-        const sel = val.slice(start, end) || 'text';
-        let insert = sel;
-
-        if (action === 'h2') insert = `\n## ${sel}`;
-        else if (action === 'bold') insert = `**${sel}**`;
-        else if (action === 'italic') insert = `*${sel}*`;
-        else if (action === 'code') insert = `\`${sel}\``;
-        else if (action === 'checklist') insert = `\n- [ ] ${sel}`;
-        else if (action === 'link') insert = `[${sel}](https://finderbreck.app)`;
-
-        editorEl.value = val.slice(0, start) + insert + val.slice(end);
-        draftText = editorEl.value;
-        editorEl.focus();
-        editorEl.setSelectionRange(start + insert.length, start + insert.length);
-        dirtyEl.hidden = draftText === savedText;
-      });
+    // The load moment: once the first capture is in, the window pulls back into full view.
+    const first = shots[PARTS[current].shot];
+    const ready = () => window.requestAnimationFrame(() => {
+      void lens.offsetWidth; // make sure the zoomed starting state has been applied first
+      lens.classList.add('is-ready');
+      stage.classList.add('is-lit');
     });
+    if (first.complete && first.naturalWidth) ready();
+    else first.addEventListener('load', ready, { once: true });
+    window.setTimeout(ready, 1400);
 
-    copyBtn.addEventListener('click', async () => {
-      const text = editing ? editorEl.value : savedText;
-      try {
-        await navigator.clipboard.writeText(text);
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1300);
-      } catch {
-        setStatus('Select text inside the preview to copy.');
-      }
-    });
-
-    conflictBtn.addEventListener('click', () => {
-      diskConflict = true;
-      if (!editing) {
-        editing = true;
-        draftText = savedText;
-        syncQuickLook();
-      }
-      setStatus('Simulated external edit on disk (mtime +4s). Now click Save to test the FileStamp guard.', 'warn');
-    });
-
-    resetBtn.addEventListener('click', () => {
-      savedText = SAMPLE_MD;
-      draftText = SAMPLE_MD;
-      editing = false;
-      diskConflict = false;
-      mode = 'formatted';
-      syncQuickLook();
-      setStatus('Synced with disk — sample reset to README.md.', 'ok');
-    });
-
-    syncQuickLook();
+    // The other captures wait until the page has loaded, so they never compete with the first.
+    const loadRest = () => Object.values(shots).forEach(loadShot);
+    if (document.readyState === 'complete') loadRest();
+    else window.addEventListener('load', loadRest, { once: true });
   }
 
   /* =======================================================
-     5. Chapter 4: Bento Interactions (Copy Path, Swatches, Palette, Glow)
+     2. The bar's Download button joins once the hero's has scrolled away
      ======================================================= */
-  const PATH_FORMATS = [
-    ['POSIX', '/Users/danny/Projects/northstar-theme/README.md'],
-    ['Shell', '/Users/danny/Projects/northstar-theme/README.md'],
-    ['Tilde', '~/Projects/northstar-theme/README.md'],
-    ['Markdown', '[README.md](file:///Users/danny/Projects/northstar-theme/README.md)'],
-    ['file://', 'file:///Users/danny/Projects/northstar-theme/README.md'],
-    ['Relative', 'northstar-theme/README.md'],
-    ['Folder', '/Users/danny/Projects/northstar-theme'],
-    ['Filename', 'README.md'],
-    ['Stem', 'README'],
-    ['JSON', '"/Users/danny/Projects/northstar-theme/README.md"'],
-    ['Terminal cd', 'cd "/Users/danny/Projects/northstar-theme"']
-  ];
+  const bar = document.querySelector('.bar');
+  const heroButton = document.querySelector('.hero .btn-primary');
+  if (bar && heroButton && 'IntersectionObserver' in window) {
+    new IntersectionObserver(
+      ([entry]) => bar.classList.toggle('has-cta', !entry.isIntersecting),
+      { rootMargin: `-${bar.offsetHeight}px 0px 0px 0px` }
+    ).observe(heroButton);
+  } else if (bar) {
+    bar.classList.add('has-cta');
+  }
 
-  const chipsWrap = document.querySelector('[data-path-chips]');
-  const pathOutput = document.querySelector('[data-path-output]');
-  const pathCopy = document.querySelector('[data-path-copy]');
-  let activePathIdx = 0;
+  /* =======================================================
+     3. Copy buttons: the Copy Path ledger and the checksum
+     ======================================================= */
+  const copyStatus = document.querySelector('[data-copy-status]');
 
-  if (chipsWrap && pathOutput) {
-    PATH_FORMATS.forEach(([label], idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `path-chip${idx === 0 ? ' is-active' : ''}`;
-      btn.textContent = label;
-      btn.addEventListener('click', () => {
-        activePathIdx = idx;
-        pathOutput.textContent = PATH_FORMATS[idx][1];
-        chipsWrap.querySelectorAll('.path-chip').forEach((el, i) => {
-          el.classList.toggle('is-active', i === idx);
+  async function copyText(text, fallbackNode) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // No clipboard access (an old browser, or a page opened from disk): select the text instead.
+      if (fallbackNode) {
+        const range = document.createRange();
+        range.selectNodeContents(fallbackNode);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      return false;
+    }
+  }
+
+  const rows = Array.from(document.querySelectorAll('[data-ledger] .row'));
+  rows.forEach((row) => {
+    row.addEventListener('click', async () => {
+      const name = row.querySelector('.row-name').textContent;
+      const copied = await copyText(row.dataset.copy, row.querySelector('code'));
+      rows.forEach((other) => {
+        other.classList.toggle('is-on', other === row);
+        other.querySelector('.row-act').textContent = other === row ? (copied ? 'Copied' : 'Selected') : 'Copy';
+      });
+      if (copyStatus) {
+        copyStatus.textContent = copied
+          ? `Copied the ${name} format.`
+          : `Selected the ${name} format. Press Command C to copy it.`;
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-copy-label]').forEach((button) => {
+    let timer = 0;
+    button.addEventListener('click', async () => {
+      const copied = await copyText(button.dataset.copy, button.parentElement.querySelector('code'));
+      // Hold the button's width so the shorter label doesn't make it jump.
+      if (!button.style.minWidth) button.style.minWidth = `${button.offsetWidth}px`;
+      button.textContent = copied ? 'Copied' : 'Selected, press ⌘C';
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { button.textContent = button.dataset.copyLabel; }, 1600);
+    });
+  });
+
+  // 4. Release facts. The page ships with the facts of the release it was written
+  // for. When GitHub answers, show the latest release instead, so the version, size
+  // and checksum always describe the file that /download serves.
+  const release = (name) => document.querySelector(`[data-release="${name}"]`);
+  if (release('sum') && window.fetch) {
+    fetch('https://api.github.com/repos/dbreck/finderbreck/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' }
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((latest) => {
+        if (!latest) return;
+        const dmg = (latest.assets || []).find((asset) => asset.name === 'FinderBreck.dmg');
+        const version = String(latest.tag_name || '').replace(/^v/, '');
+        const sum = dmg && /^sha256:[0-9a-f]{64}$/.test(dmg.digest || '') ? dmg.digest.slice(7) : '';
+        const published = new Date(latest.published_at);
+        if (!/^\d+(\.\d+)+$/.test(version) || !sum || Number.isNaN(published.getTime())) return;
+        release('version').textContent = version;
+        release('date').textContent = published.toLocaleDateString('en-US', {
+          year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/New_York'
         });
-      });
-      chipsWrap.appendChild(btn);
-    });
-    pathOutput.textContent = PATH_FORMATS[0][1];
-
-    pathCopy?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(PATH_FORMATS[activePathIdx][1]);
-        pathCopy.textContent = 'Copied';
-        setTimeout(() => { pathCopy.textContent = 'Copy'; }, 1200);
-      } catch {
-        pathCopy.textContent = 'Select';
-      }
-    });
+        release('size').textContent = `${Math.round(dmg.size / 1e6)} MB`;
+        release('sum').textContent = sum;
+        release('sum-copy').dataset.copy = sum;
+        release('notes').href = `https://github.com/dbreck/finderbreck/releases/tag/v${version}`;
+      })
+      .catch(() => { /* keep the facts the page shipped with */ });
   }
-
-  // Swatches
-  const swatchStatus = document.querySelector('[data-swatch-status]');
-  document.querySelectorAll('[data-swatches] .swatch-btn').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const hex = btn.dataset.hex;
-      try {
-        await navigator.clipboard.writeText(hex);
-        if (swatchStatus) swatchStatus.textContent = `Copied ${hex} to clipboard`;
-      } catch {
-        if (swatchStatus) swatchStatus.textContent = `Selected ${hex}`;
-      }
-    });
-  });
-
-  // Live Command Palette Simulator
-  const COMMANDS = [
-    ['Toggle Dual-Pane Split', '⌥⌘P', 'dual split pane compare'],
-    ['Quick Look & Edit Markdown', 'Space', 'quick look markdown edit preview'],
-    ['Toggle Embedded zsh Terminal', '⌃`', 'terminal zsh shell cli'],
-    ['Batch Optimize Images to WebP / AVIF', 'Context', 'webp avif png jpg image optimize compress'],
-    ['Open FolderSync Diff', '⇧⌘Y', 'sync folder diff mirror'],
-    ['Copy Path (11 Formats)', '⇧⌘C', 'copy path posix shell markdown'],
-    ['Jump to Local WP Sites', 'Sidebar', 'local wp wordpress sites'],
-    ['View Options (Columns & Sort)', '⌘J', 'view options sort columns git']
-  ];
-
-  const paletteInput = document.querySelector('[data-palette-input]');
-  const paletteList = document.querySelector('[data-palette-list]');
-
-  function renderPalette(query = '') {
-    if (!paletteList) return;
-    const q = query.trim().toLowerCase();
-    const matches = COMMANDS.filter(([name, key, tags]) => {
-      if (!q) return true;
-      return `${name} ${key} ${tags}`.toLowerCase().includes(q);
-    }).slice(0, 5);
-
-    paletteList.innerHTML = matches.length
-      ? matches.map(([name, key]) => `<li><span>${name}</span><kbd>${key}</kbd></li>`).join('')
-      : '<li><span>No matching command</span><kbd>Esc</kbd></li>';
-  }
-
-  if (paletteList) {
-    renderPalette();
-    paletteInput?.addEventListener('input', () => renderPalette(paletteInput.value));
-  }
-
-  // Subtle pointer spotlight on Bento cards
-  const bento = document.querySelector('[data-bento]');
-  if (bento && !reducedMotion && window.matchMedia('(hover: hover)').matches) {
-    bento.querySelectorAll('.bento-card').forEach((card) => {
-      card.addEventListener('pointermove', (e) => {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty('--bx', `${(e.clientX - rect.left).toFixed(0)}px`);
-        card.style.setProperty('--by', `${(e.clientY - rect.top).toFixed(0)}px`);
-      });
-    });
-  }
-
-  /* =======================================================
-     6. Lightbox & SHA-256 Copy
-     ======================================================= */
-  const lightbox = document.querySelector('[data-lightbox]');
-  const lightboxImg = document.querySelector('[data-lightbox-img]');
-  const lightboxClose = document.querySelector('[data-lightbox-close]');
-
-  document.querySelectorAll('[data-lightbox-open]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (!lightbox || !lightboxImg) return;
-      lightboxImg.src = btn.dataset.lightboxOpen;
-      lightbox.showModal();
-    });
-  });
-
-  lightboxClose?.addEventListener('click', () => lightbox?.close());
-  lightbox?.addEventListener('click', (e) => {
-    if (e.target === lightbox) lightbox.close();
-  });
-
-  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const prev = btn.textContent;
-      try {
-        await navigator.clipboard.writeText(btn.dataset.copyText || '');
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = prev; }, 1300);
-      } catch {
-        btn.textContent = 'Select';
-      }
-    });
-  });
 })();
