@@ -124,6 +124,33 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
         customIcons.updateValue(custom, forKey: url.path)
         return custom ?? folderIcon
     }
+    /// Bumped when a folder turns out to have an icon other than the one being shown.
+    private var iconsFound = 0
+    @ObservationIgnored private var lookingFor: Set<String> = []
+    /// Its own queue, so lookups held up by macOS or a server can't use up the threads that load folders.
+    private static let iconQueue = DispatchQueue(label: "FinderBreck.icons", qos: .userInitiated, attributes: .concurrent)
+    @ObservationIgnored private var lastShown: [String: NSImage] = [:]
+    /// For the sidebar, tabs and anything else drawn before its folder has been read. macOS holds up the first look into
+    /// Desktop or Documents until its permission question is answered, and a server can take as long as it likes, so this
+    /// shows an ordinary folder at once and the folder's own icon when it is known.
+    func iconWithoutWaiting(for url: URL) -> NSImage {
+        _ = iconsFound
+        let path = url.path
+        if let known = customIcons[path] { return known ?? folderIcon }
+        if lookingFor.insert(path).inserted {
+            Task {
+                let custom = await withCheckedContinuation { found in
+                    Self.iconQueue.async { found.resume(returning: FileFacts.hasCustomIcon(url) ? NSWorkspace.shared.icon(forFile: path) : nil) }
+                }
+                lookingFor.remove(path)
+                customIcons.updateValue(custom, forKey: path)
+                let changed = custom != nil || lastShown[path] != nil
+                lastShown[path] = custom
+                if changed { iconsFound += 1 }
+            }
+        }
+        return lastShown[path] ?? folderIcon
+    }
     @ObservationIgnored private var images: [String: NSImage?] = [:]
     /// An icon macOS draws itself, such as a disk's.
     func image(for url: URL) -> NSImage { keep(url.path) { NSWorkspace.shared.icon(forFile: url.path) } ?? folderIcon }
@@ -222,7 +249,7 @@ struct FileIcon: View {
     var isDirectory: Bool = false
     @Bindable private var theme = AppTheme.shared
     var body: some View {
-        Image(nsImage: theme.icon(for: url, isDirectory: isDirectory))
+        Image(nsImage: isDirectory ? theme.iconWithoutWaiting(for: url) : theme.icon(for: url, isDirectory: false))
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)

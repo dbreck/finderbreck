@@ -786,7 +786,7 @@ struct SidebarNodeIcon: View {
     @ViewBuilder private var icon: some View {
         switch node.iconMode {
         case .auto:
-            if let path = node.path { Image(nsImage: AppTheme.shared.icon(for: URL(fileURLWithPath: path), isDirectory: true)).resizable().scaledToFit() }
+            if let path = node.path { Image(nsImage: AppTheme.shared.iconWithoutWaiting(for: URL(fileURLWithPath: path))).resizable().scaledToFit() }
             else { symbol("folder.fill") }
         case .imageFile(let path):
             if let image = AppTheme.shared.picture(at: path) { Image(nsImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)) }
