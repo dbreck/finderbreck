@@ -90,6 +90,22 @@ import SwiftUI
         wait(3) { ServerList.shared.entries.contains { $0.address == address } }
         defer { ServerList.shared.entries.filter { $0.address == address }.forEach(ServerList.shared.remove) }
 
+        // Ordinary work on the server's files.
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent("fb-\(UUID().uuidString.prefix(6)).txt"), there = volume.appendingPathComponent(local.lastPathComponent)
+        try "from the Mac".write(to: local, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: local) }
+        func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+        workspace.drop([local], into: volume, move: false)
+        wait { exists(there) && !workspace.busy && tab.items.contains { $0.name == there.lastPathComponent } }
+        XCTAssertEqual(try? String(contentsOf: there, encoding: .utf8), "from the Mac", workspace.message ?? "")
+        let renamed = volume.appendingPathComponent("renamed-" + there.lastPathComponent)
+        if let item = tab.items.first(where: { $0.name == there.lastPathComponent }) { Task { _ = await workspace.rename(item, to: renamed.lastPathComponent) } }
+        wait { exists(renamed) && !workspace.busy && tab.items.contains { $0.name == renamed.lastPathComponent } }
+        XCTAssertTrue(exists(renamed), workspace.message ?? "Rename did nothing")
+        // Deleting asks first, in an alert a test can't answer, so this checks only that it will.
+        XCTAssertFalse(ServerFiles.hasTrash(for: renamed))
+        try? FileManager.default.removeItem(at: renamed)
+
         tab.navigate(FileManager.default.temporaryDirectory)
         wait { !tab.loading }
         ServerList.shared.remember(SidebarLocation.all())

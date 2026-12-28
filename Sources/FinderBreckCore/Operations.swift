@@ -218,13 +218,16 @@ public struct OperationPlan: Sendable, Codable {
                     receipts.append(.replace(source: backup, destination: destination, sourceStamp: oldStamp, destinationStamp: newStamp))
                 }
             case .copy(let source, let destination): try copy(source, destination)
-            case .move(let source, let destination): try FileManager.default.moveItem(at: source, to: destination)
+            case .move(let source, let destination):
+                if try ServerFiles.needsCopy(moving: source, to: destination) { try ServerFiles.move(source, to: destination, control: control ?? CopyControl()) }
+                else { try FileManager.default.moveItem(at: source, to: destination) }
             case .undoMove(let source, _, _), .rename(let source, _):
                 if FileSafety.targetKey(source) == FileSafety.targetKey(operation.destination) {
                     guard source.path.withCString({ from in operation.destination.path.withCString { to in Darwin.rename(from, to) } }) == 0 else {
                         throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
                     }
-                } else { try FileManager.default.moveItem(at: source, to: operation.destination) }
+                } else if try ServerFiles.needsCopy(moving: source, to: operation.destination) { try ServerFiles.move(source, to: operation.destination, control: control ?? CopyControl()) }
+                else { try FileManager.default.moveItem(at: source, to: operation.destination) }
             case .createFile(let destination): try Data().write(to: destination, options: .withoutOverwriting)
             case .symbolicLink(let source, let destination): try FileManager.default.createSymbolicLink(at: destination, withDestinationURL: source)
             case .deletePermanent(let source, _):

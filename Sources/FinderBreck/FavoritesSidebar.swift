@@ -567,6 +567,7 @@ struct FavoritesSidebar: View {
     /// The same for anything that leads to a folder.
     private func addPlaceItems(for folder: URL, to menu: NSMenu) {
         menu.add("Open in New Tab", symbol: "plus.square.on.square") { workspace.visit(folder, in: .newTab) }
+        if let open = workspace.openInNewWindow { menu.add("Open in New Window", symbol: "macwindow.badge.plus") { open(places.folder(at: folder.path)) } }
         menu.add("Open in Other Pane", symbol: "rectangle.split.2x1") { workspace.visit(folder, in: .otherPane) }
         menu.add("Copy Path", symbol: "doc.on.doc") { workspace.copyPaths(as: .posix, urls: [places.folder(at: folder.path)]) }
         menu.add("Open in Terminal", symbol: "terminal") { workspace.terminal(at: places.folder(at: folder.path)) }
@@ -632,18 +633,7 @@ struct FavoritesSidebar: View {
             return menu
         }
     }
-    private func eject(_ place: SidebarLocation) {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        // Tabs on the disk would be left pointing at nothing.
-        for tab in workspace.left.tabs + workspace.right.tabs where tab.url.path == place.url.path || tab.url.path.hasPrefix(place.url.path + "/") { tab.navigate(home) }
-        FileManager.default.unmountVolume(at: place.url, options: [.allPartitionsAndEjectDisk, .withoutUI]) { error in
-            Task { @MainActor in
-                if let error { workspace.message = "“\(place.name)” couldn’t be ejected. \(error.localizedDescription)" }
-                else { workspace.note("Ejected “\(place.name)”") }
-                await places.findLocations()
-            }
-        }
-    }
+    private func eject(_ place: SidebarLocation) { workspace.eject(place.url) }
 }
 
 private struct SidebarHeading: View {

@@ -75,7 +75,11 @@ private struct WorkspaceHost: View {
             if workspace == nil {
                 let id = sessions.claim(windowID)
                 windowID = id
-                let model = Workspace(transfers: transfers, restoring: sessions.snapshot(for: id) ?? Self.front?.snapshot)
+                let folder = NewWindows.take(id)
+                let usual = sessions.snapshot(for: id) ?? Self.front?.snapshot
+                let model = Workspace(transfers: transfers, restoring: folder.flatMap { usual?.showing($0) } ?? usual)
+                if let folder, model.active.tab.url.path != folder.path { model.active.tab.navigate(folder) }
+                model.openInNewWindow = { openWindow(id: "browser", value: NewWindows.hold($0)) }
                 workspace = model
                 sessions.record(id, workspace: model.snapshot)
                 showRequests(in: model)

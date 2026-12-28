@@ -36,6 +36,7 @@ struct BrowserCommands: Commands {
         CommandGroup(replacing: .pasteboard) { EditMenu(workspace: workspace) }
         CommandGroup(before: .toolbar) { if let workspace { ViewMenu(workspace: workspace); Divider() } }
         CommandGroup(after: .toolbar) { ToolbarDisplayMenu() }
+        CommandGroup(replacing: .help) { HelpMenu() }
         CommandMenu("Go") { if let workspace { GoMenu(workspace: workspace) } }
         CommandMenu("Tools") { if let workspace { ToolsMenuItems(workspace: workspace) } }
     }
@@ -60,8 +61,11 @@ private struct FileMenu: View {
             Menu("New File") { ForEach(FileTemplate.all, id: \.name) { template in Button("\(template.title) (\(template.name))") { workspace.newFile(template, in: tab.url, tab: tab) } } }
             Divider()
             Button("Open") { workspace.open(tab.selected) }.keyboardShortcut("o").disabled(!some)
+            Button("Open in New Window") { workspace.openInNewWindow?(tab.selected.first { $0.browsable }?.url ?? tab.url) }
             Button("Open Folder…") { workspace.chooseFolder() }.keyboardShortcut("o", modifiers: [.command, .shift])
             Button("Quick Look") { QuickLook.shared.toggle(workspace) }.keyboardShortcut("y").disabled(!some)
+            Button("Get Info") { workspace.inspector.toggle() }.keyboardShortcut("i")
+            Button("Share…") { workspace.share(tab.selected.map(\.url)) }.disabled(!some)
             Button("Duplicate") { workspace.duplicate(tab.selected.map(\.url)) }.keyboardShortcut("d").disabled(!some)
             Button("Add to Favorites…") { workspace.pinToFavorites(tab.selected.first { $0.browsable }?.url ?? tab.url) }.keyboardShortcut("t", modifiers: [.command, .control])
         }
@@ -73,6 +77,9 @@ private struct FileMenu: View {
             Button("Delete Immediately…") { if !typing { workspace.deleteSelectionPermanently() } }
                 .keyboardShortcut(.delete, modifiers: [.command, .option]).disabled(!some)
             Button("Open Trash…") { workspace.present(.trash) }
+            Button("Empty Trash…") { if !typing { workspace.emptyTrash() } }.keyboardShortcut(.delete, modifiers: [.command, .shift])
+            Divider()
+            Button("Eject") { workspace.ejectCurrent() }.keyboardShortcut("e").disabled(!(tab.selected.first?.url ?? tab.url).path.hasPrefix("/Volumes/"))
         }
         .disabled(workspace.covered)
     }
@@ -131,6 +138,7 @@ private struct EditMenu: View {
                 DispatchQueue.main.async { edit(#selector(NSResponder.selectAll(_:))) }
             }
         }.keyboardShortcut("a")
+        Button("Deselect All") { if !typing { workspace?.deselectAll() } }.keyboardShortcut("a", modifiers: [.command, .option]).disabled(workspace?.active.tab.hasSelection != true)
         if let workspace {
             Divider()
             Button("Copy Path") { workspace.copyPaths(as: .posix) }.keyboardShortcut("c", modifiers: [.command, .option])
@@ -206,7 +214,14 @@ private struct GoMenu: View {
         Group {
             place("Home", "").keyboardShortcut("h", modifiers: [.command, .shift])
             place("Desktop", "Desktop")
+            place("Documents", "Documents")
             place("Downloads", "Downloads").keyboardShortcut("l", modifiers: [.command, .option])
+            place("iCloud Drive", "Library/Mobile Documents/com~apple~CloudDocs").keyboardShortcut("i", modifiers: [.command, .shift])
+            place("Applications", "/Applications").keyboardShortcut("a", modifiers: [.command, .shift])
+            place("Utilities", "/Applications/Utilities").keyboardShortcut("u", modifiers: [.command, .shift])
+            place("Computer", "/Volumes").keyboardShortcut("c", modifiers: [.command, .shift])
+        }
+        Group {
             Menu("Recent Folders") { ForEach(workspace.recentFolders, id: \.path) { folder in Button(folder.displayName) { workspace.visit(folder) } } }.disabled(workspace.recentFolders.isEmpty)
         }
         Divider()
@@ -216,6 +231,6 @@ private struct GoMenu: View {
     }
     private func place(_ title: String, _ name: String) -> some View {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return Button(title) { workspace.visit(name.isEmpty ? home : home.appendingPathComponent(name)) }
+        return Button(title) { workspace.visit(name.isEmpty ? home : name.hasPrefix("/") ? URL(fileURLWithPath: name) : home.appendingPathComponent(name)) }
     }
 }

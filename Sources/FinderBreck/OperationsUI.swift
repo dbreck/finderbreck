@@ -188,8 +188,17 @@ extension Workspace {
     /// No question first: files stay in the Trash, and Undo puts them back.
     func trash(_ items: [BrowserItem], in tab: BrowserTab) {
         guard !items.isEmpty else { return }
-        let urls = items.map(\.url), gone = Set(urls), next = tab.neighbor(of: items)
         Task {
+            let urls = items.map(\.url)
+            let keepable = await Task.detached(priority: .userInitiated) { Set(urls.filter(ServerFiles.hasTrash)) }.value
+            let kept = items.filter { keepable.contains($0.url) }, lost = items.filter { !keepable.contains($0.url) }
+            if !kept.isEmpty { await moveToTrash(kept, in: tab) }
+            if !lost.isEmpty { deletePermanently(lost, withoutTrash: true) }
+        }
+    }
+    private func moveToTrash(_ items: [BrowserItem], in tab: BrowserTab) async {
+        let urls = items.map(\.url), gone = Set(urls), next = tab.neighbor(of: items)
+        do {
             let plan = await Task.detached(priority: .userInitiated) {
                 OperationPlan(operations: urls.map { .trash(source: $0, identity: try? FileIdentity(url: $0), requireEmpty: false) })
             }.value
@@ -198,14 +207,14 @@ extension Workspace {
     }
     func trashSelection() { trash(active.tab.selected, in: active.tab) }
 
-    func deletePermanently(_ items: [BrowserItem]) {
+    func deletePermanently(_ items: [BrowserItem], withoutTrash: Bool = false) {
         let urls = items.map(\.url); guard !urls.isEmpty else { return }
         let names = urls.prefix(5).map(\.lastPathComponent).joined(separator: "\n")
         let more = urls.count > 5 ? "\n…and \(urls.count - 5) more" : ""
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = urls.count == 1 ? "Delete “\(urls[0].lastPathComponent)” immediately?" : "Delete \(urls.count) items immediately?"
-        alert.informativeText = (urls.count == 1 ? "" : "\(names)\(more)\n\n") + "This can’t be undone, and nothing goes to the Trash."
+        alert.informativeText = (urls.count == 1 ? "" : "\(names)\(more)\n\n") + (withoutTrash ? "This server has no Trash, so this can’t be undone." : "This can’t be undone, and nothing goes to the Trash.")
         alert.addButton(withTitle: "Delete").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }

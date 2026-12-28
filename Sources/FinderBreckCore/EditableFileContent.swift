@@ -13,12 +13,14 @@ enum EditableFileContent {
         }
     }
     static func load(_ url: URL, limit: Int) throws -> (Data, FileStamp) {
-        let stamp = try FileStamp(url: url)
-        try validate(url, expected: stamp, limit: limit)
-        let fd = url.path.withCString { Darwin.open($0, O_RDONLY | O_NOFOLLOW) }
-        guard fd >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+        // Opened before it is described: a server settles a new file's times when the file is first opened.
+        // Not waiting keeps a pipe from hanging here. It is refused just below.
+        let fd = url.path.withCString { Darwin.open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) }
+        guard fd >= 0 else { throw errno == ELOOP ? FileEngineError.unsupportedItem(url.path) : NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
+        let stamp = try FileStamp(url: url)
+        try validate(url, expected: stamp, limit: limit)
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_ino == stamp.identity.inode, info.st_dev == stamp.identity.device else { throw FileEngineError.changedSource(url.path) }
         let data = try handle.read(upToCount: limit + 1) ?? Data()
@@ -36,6 +38,11 @@ enum EditableFileContent {
             try handle.truncate(atOffset: 0); try handle.write(contentsOf: data); try handle.synchronize(); try handle.close()
         } catch { try? handle.close(); throw error }
         try validate(url, expected: expected, limit: limit)
+        guard ServerFiles.hasTrash(for: url) else {
+            // Nowhere to keep the old version, so this saves the way other editors do: the finished file takes its place in one step.
+            guard rename(staging.path, url.path) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: url.path]) }
+            return []
+        }
         return try OperationPlan(operations: [.replace(source: staging, destination: url, sourceStamp: FileStamp(url: staging), destinationStamp: expected)]).execute()
     }
 }

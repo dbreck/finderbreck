@@ -12,7 +12,7 @@ struct TrashSheet: View {
     @State private var refresh = 0
 
     private var trashURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
+        Workspace.trashFolder
     }
 
     /// Where restored files go: the folder in front, or the one beside it when that is the Trash itself.
@@ -81,7 +81,7 @@ struct TrashSheet: View {
             let result = await Task.detached(priority: .userInitiated) { () -> Result<[BrowserItem], Error> in
                 Result {
                     let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey]
-                    let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+                    let urls = try Workspace.trashed(in: dir)
                     return urls.compactMap { url in
                         guard let v = try? url.resourceValues(forKeys: keys) else { return nil }
                         return BrowserItem(url: url, directory: v.isDirectory == true, link: v.isSymbolicLink == true, size: Int64(v.fileSize ?? 0), modified: v.contentModificationDate ?? .distantPast, kind: v.localizedTypeDescription ?? "File")
@@ -116,20 +116,5 @@ struct TrashSheet: View {
         }
     }
 
-    private func emptyTrash() {
-        let alert = NSAlert()
-        alert.alertStyle = .critical
-        alert.messageText = "Empty Trash (\(items.count) \(items.count == 1 ? "item" : "items"))?"
-        alert.informativeText = "All items in your Trash will be permanently erased and cannot be undone."
-        alert.addButton(withTitle: "Empty Trash")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        do {
-            for item in items { try FileManager.default.removeItem(at: item.url) }
-            selection = []
-            refresh += 1
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
+    private func emptyTrash() { workspace.emptyTrash { failure in selection = []; refresh += 1; if let failure { error = failure } } }
 }

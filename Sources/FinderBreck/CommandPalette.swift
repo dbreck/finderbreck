@@ -325,6 +325,10 @@ struct CommandPalette: View {
             command("Tab Sets", "Save and restore sets of tabs", "rectangle.stack") { workspace.present(.tabSets) },
             command("Transfer Queue", "", "list.bullet.rectangle") { workspace.present(.queue) },
             command("Open Trash", "", "trash") { workspace.present(.trash) },
+            command("Empty Trash", "⇧⌘⌫", "trash.slash") { workspace.emptyTrash() },
+            command("Share", "AirDrop, Messages, Mail and more", "square.and.arrow.up", when: some) { workspace.share(urls) },
+            command("Open This Folder in a New Window", "", "macwindow.badge.plus", when: workspace.openInNewWindow != nil) { workspace.openInNewWindow?(here) },
+            command("Eject This Disk or Server", "⌘E", "eject", when: Workspace.ejectable(here) != nil) { workspace.ejectCurrent() },
             command("Processes", "", "cpu") { workspace.present(.processes) },
             command("Import Path Finder Favorites", "Replaces the sidebar", "square.and.arrow.down") { workspace.importPathFinderFavorites() }
         ]

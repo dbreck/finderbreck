@@ -128,6 +128,7 @@ struct FileTemplate {
         menu.add("Open", symbol: "arrow.up.forward.square") { open(items) }
         if folders {
             menu.add(items.count == 1 ? "Open in New Tab" : "Open in New Tabs", symbol: "plus.rectangle.on.rectangle") { activate(); for url in urls { workspace.active.add(url) } }
+            if let single, let open = workspace.openInNewWindow { menu.add("Open in New Window", symbol: "macwindow.badge.plus") { activate(); open(single.url) } }
             if let single, workspace.dual { menu.add("Open in Other Pane", symbol: "rectangle.split.2x1") { activate(); workspace.other.tab.navigate(single.url) } }
         }
         let openWith = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
@@ -138,6 +139,8 @@ struct FileTemplate {
         if let single, single.package { menu.add("Show Package Contents", symbol: "shippingbox") { activate(); workspace.active.tab.navigate(single.url) } }
         if let single, single.link || single.kind == "Alias" { menu.add("Show Original", symbol: "arrow.turn.down.right") { activate(); workspace.showOriginal(of: single) } }
         menu.add("Quick Look", symbol: "eye") { preview(items) }
+        menu.add("Get Info", symbol: "info.circle") { if !items.allSatisfy({ tab.selection.contains($0.url) }) { select(items) }; workspace.inspector = true }
+        menu.addItem(workspace.shareMenuItem(for: urls))
 
         menu.addDivider()
         if let single { menu.add("Rename", symbol: "pencil") { if let rename { rename() } else { workspace.renameSingleItem(single) } } }
@@ -172,6 +175,7 @@ struct FileTemplate {
         menu.add("Permissions…", symbol: "lock") { workspace.present(.permissions(urls)) }
         menu.addMenu("More", symbol: "ellipsis") { more in
             let other = workspace.dual ? workspace.other.tab.url : nil
+            if let single, images.count == 1 { more.add("Set as Desktop Picture") { workspace.setDesktopPicture(single.url) }; more.addDivider() }
             more.add("Make Alias") { activate(); workspace.createAliases(of: urls) }
             more.add("Make Symbolic Link") { activate(); workspace.createLinks(to: urls, in: folder) }
             if let single, !single.directory {

@@ -117,6 +117,10 @@ enum PaneField { case filter, path }
     var sheet: PresentedSheet?
     var showingPalette = false
     @ObservationIgnored weak var window: NSWindow?
+    /// Opens another window on a folder. Set by the window, which is what knows how.
+    @ObservationIgnored var openInNewWindow: ((URL) -> Void)?
+    /// The share list has to outlive the click that opened it.
+    @ObservationIgnored var sharing: NSSharingServicePicker?
     func present(_ kind: WindowSheet) { sheet = PresentedSheet(kind: kind) }
     func importPathFinderFavorites() {
         let alert = NSAlert()
