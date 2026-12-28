@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "${0:A:h:h}"
 
-VERSION="${FINDERBRECK_VERSION:-0.1.13}"
-BUILD_NUMBER="${FINDERBRECK_BUILD:-14}"
+VERSION="${FINDERBRECK_VERSION:-0.1.14}"
+BUILD_NUMBER="${FINDERBRECK_BUILD:-15}"
 SIGNING_IDENTITY="${FINDERBRECK_RELEASE_IDENTITY:-Developer ID Application: Daniel Breckenridge (7DMXWUCLVN)}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-finderbreck}"
 SKIP_NOTARY="${SKIP_NOTARY:-0}"
@@ -66,6 +66,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>FinderBreck looks for file servers on your network so you can connect to them.</string>
+<key>NSBonjourServices</key><array><string>_smb._tcp</string></array>
 <key>CFBundleDocumentTypes</key>
 <array>
   <dict>

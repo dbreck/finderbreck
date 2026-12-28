@@ -192,6 +192,7 @@ private struct GoMenu: View {
             workspace.showingPalette.toggle()
         }.keyboardShortcut("k")
         Button("Go to Folder…") { workspace.fieldRequest = .path }.keyboardShortcut("g", modifiers: [.command, .shift])
+        Button("Connect to Server…") { workspace.present(.connect(ServerRequest())) }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(workspace.covered)
         Button("Filter This Folder") { workspace.fieldRequest = .filter }.keyboardShortcut("f", modifiers: [.command, .option])
         Button("Find Files…") {
             if QuickLook.shared.performFind() { return }

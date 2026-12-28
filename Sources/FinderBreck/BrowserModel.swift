@@ -88,6 +88,7 @@ enum WindowSheet {
     case batchRename([URL]), tags([URL]), permissions([URL]), openWith([URL])
     case compareFiles(URL, URL), git(URL)
     case favorite(SidebarNode, group: UUID?, isNew: Bool)
+    case connect(ServerRequest)
 }
 struct PresentedSheet: Identifiable { let id = UUID(); let kind: WindowSheet }
 /// A text field the keyboard was sent to.
@@ -313,6 +314,8 @@ enum PaneField { case filter, path }
         if place == .otherPane { dual = true }
         let pane = place == .otherPane ? other : active
         let tab = pane.tab, origin = tab.url
+        // A favorite on a server that isn't connected brings the server back first.
+        if let server = ServerList.shared.offline(url) { present(.connect(ServerRequest(address: server.saved, immediately: true, folder: url, place: place))); return }
         Task {
             let target = await Task.detached(priority: .userInitiated) { DirectoryListing.linkTarget(of: url) }.value ?? url
             if place == .newTab { pane.add(target) }

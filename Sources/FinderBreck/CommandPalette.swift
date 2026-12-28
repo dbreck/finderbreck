@@ -5,7 +5,7 @@ import FinderBreckCore
 /// One line in the palette: somewhere to go, or something to do.
 struct PaletteEntry: Identifiable {
     enum Kind: String {
-        case path = "Go to", favorite = "Favorite", tab = "Open Tab", recent = "Recent", folder = "Here", found = "Folder", script = "Run", action = "Command"
+        case path = "Go to", favorite = "Favorite", tab = "Open Tab", recent = "Recent", folder = "Here", found = "Folder", script = "Run", action = "Command", server = "Server"
         /// Between equally good matches, the places you chose yourself come first.
         var weight: Int {
             switch self {
@@ -14,6 +14,7 @@ struct PaletteEntry: Identifiable {
             case .tab: return 45
             case .folder: return 40
             case .recent: return 35
+            case .server: return 32
             case .script: return 30
             case .action: return 25
             case .found: return 0
@@ -190,7 +191,8 @@ struct CommandPalette: View {
     private var isPath: Bool { text.hasPrefix("/") || text.hasPrefix("~") || text.hasPrefix("./") || text.hasPrefix("../") || text.hasPrefix("file://") }
     private func match() {
         let text = text
-        if isPath { matches = found }
+        if ServerAddress.isServer(text) { matches = server(text) }
+        else if isPath { matches = found }
         else if text.isEmpty { matches = entries.filter { [.favorite, .recent, .tab].contains($0.kind) } + entries.filter { $0.kind == .script || $0.kind == .action } }
         else {
             let scored: [(entry: PaletteEntry, score: Int)] = (entries + found).compactMap { entry in entry.score(text).map { (entry: entry, score: $0) } }
@@ -209,7 +211,7 @@ struct CommandPalette: View {
     }
     private func search() async {
         let text = text, here = workspace.active.tab.url
-        guard text.count > 1 || isPath else { return }
+        guard text.count > 1 || isPath, !ServerAddress.isServer(text) else { return }
         if isPath {
             let folders = await Task.detached(priority: .userInitiated) { TypedPath.suggestions(for: text, from: here) }.value
             if !Task.isCancelled { found = folders.map { place($0, .path) }; match() }
@@ -229,6 +231,10 @@ struct CommandPalette: View {
     private func place(_ folder: URL, _ kind: PaletteEntry.Kind) -> PaletteEntry {
         PaletteEntry(id: "\(kind.rawValue)|\(folder.path)", title: folder.displayName, detail: PathFormatter.format(folder, as: .tilde), kind: kind, folder: folder) { workspace.go(to: folder, in: $0) }
     }
+    private func server(_ text: String) -> [PaletteEntry] {
+        guard let address = try? ServerAddress(text) else { return [] }
+        return [PaletteEntry(id: "server|typed", title: "Connect to \(address.serverName)", detail: address.display, kind: .server, symbol: "server.rack") { workspace.connect(to: text, in: $0) }]
+    }
     private func addScripts() async {
         let folder = workspace.active.tab.url
         guard let node = await Task.detached(priority: .utility, operation: { ProjectContextDetector.detectNode(at: folder) }).value else { return }
@@ -246,7 +252,7 @@ struct CommandPalette: View {
     let workspace: Workspace
     private var tab: BrowserTab { workspace.active.tab }
 
-    var entries: [PaletteEntry] { favorites + tabs + recents + folders + commands }
+    var entries: [PaletteEntry] { favorites + tabs + recents + folders + servers + commands }
 
     private func folder(_ url: URL, _ kind: PaletteEntry.Kind, title: String? = nil, detail: String? = nil) -> PaletteEntry {
         PaletteEntry(id: "\(kind.rawValue)|\(url.path)", title: title ?? url.displayName, detail: detail ?? PathFormatter.format(url, as: .tilde), kind: kind, folder: url) { workspace.visit(url, in: $0) }
@@ -266,6 +272,12 @@ struct CommandPalette: View {
         } }
     }
     private var recents: [PaletteEntry] { workspace.recentFolders.filter { $0.path != tab.url.path }.map { folder($0, .recent) } }
+    private var servers: [PaletteEntry] {
+        ServerList.shared.entries.compactMap { entry in
+            guard let address = try? ServerAddress(entry.address) else { return nil }
+            return PaletteEntry(id: "server|\(entry.address)", title: address.share.isEmpty ? address.serverName : address.share, detail: address.display, kind: .server, symbol: "server.rack") { workspace.connect(to: entry.address, in: $0) }
+        }
+    }
     private var folders: [PaletteEntry] {
         tab.items.filter(\.browsable).prefix(2000).map { item in
             PaletteEntry(id: "here|\(item.url.path)", title: item.name, detail: "In \(tab.url.displayName)", kind: .folder, folder: item.url) { workspace.go(to: item.url, in: $0) }
@@ -294,6 +306,7 @@ struct CommandPalette: View {
             command(workspace.inspector ? "Hide Inspector" : "Show Inspector", "⌥⌘I", "sidebar.right") { workspace.inspector.toggle() },
             command(workspace.shellVisible ? "Hide Terminal" : "Show Terminal", "⌥⌘J", "terminal") { workspace.shellVisible.toggle() },
             command("Find Files", "⌘F", "magnifyingglass") { workspace.present(.search) },
+            command("Connect to Server", "⇧⌘K", "server.rack") { workspace.present(.connect(ServerRequest())) },
             command("Filter This Folder", "⌥⌘F", "line.3.horizontal.decrease") { workspace.fieldRequest = .filter }
         ]
         for style in PathCopyFormat.allCases { list.append(command("Copy Path as \(style.rawValue)", some ? "" : "Of this folder", "link") { workspace.copyPaths(as: style) }) }

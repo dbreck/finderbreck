@@ -404,6 +404,7 @@ private struct PathField: View {
         }
     }
     private func go() {
+        if ServerAddress.isServer(path) { workspace.activate(tab); done(); workspace.connect(to: path); return }
         guard let target = TypedPath.resolve(path, from: tab.url) else { return }
         Task {
             let kind = await Task.detached(priority: .userInitiated) { TypedPath.kind(of: target) }.value

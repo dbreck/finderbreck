@@ -341,6 +341,7 @@ private struct SheetContent: View {
         case .openWith(let urls): OpenWithSheet(request: OpenWithRequest(urls: urls))
         case .compareFiles(let a, let b): FileDiffSheet(request: FileCompareRequest(left: a, right: b))
         case .git(let folder): GitStatusSheet(request: GitStatusRequest(directory: folder))
+        case .connect(let request): ConnectServerSheet(workspace: workspace, request: request)
         case .favorite(let node, let group, let isNew): FavoriteEditorSheet(store: .shared, initial: node, initialGroupID: group, isNew: isNew)
         }
     }

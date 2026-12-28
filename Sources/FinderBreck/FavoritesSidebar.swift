@@ -349,11 +349,13 @@ struct SidebarLocation: Identifiable, Equatable, Sendable {
     var symbol: String?
     var ejectable = false
     var detail = ""
+    /// Where a server's folder came from.
+    var server: URL?
     var id: String { url.path }
 
     static func all() -> [SidebarLocation] { disks() + cloudFolders() }
     private static func disks() -> [SidebarLocation] {
-        let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsLocalKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
+        let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsLocalKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeURLForRemountingKey]
         return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []).map { url in
             let values = try? url.resourceValues(forKeys: Set(keys))
             // Only the startup disk reports space for "important usage".
@@ -361,7 +363,7 @@ struct SidebarLocation: Identifiable, Equatable, Sendable {
             let total = Int64(values?.volumeTotalCapacity ?? 0)
             return SidebarLocation(url: url, name: values?.volumeName ?? url.lastPathComponent,
                 ejectable: values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || values?.volumeIsLocal == false,
-                detail: total > 0 ? "\(free.formatted(.byteCount(style: .file))) free of \(total.formatted(.byteCount(style: .file)))" : "")
+                detail: total > 0 ? "\(free.formatted(.byteCount(style: .file))) free of \(total.formatted(.byteCount(style: .file)))" : "", server: values?.volumeURLForRemounting)
         }
     }
     private static func cloudFolders() -> [SidebarLocation] {
@@ -389,6 +391,7 @@ struct SidebarLocation: Identifiable, Equatable, Sendable {
     func findLocations() async {
         let found = await Task.detached(priority: .userInitiated) { SidebarLocation.all() }.value
         if found != locations { locations = found }
+        ServerList.shared.remember(found)
     }
     func check(_ paths: Set<String>) async {
         let (targets, missing) = await Task.detached(priority: .utility) { () -> ([String: String], Set<String>) in
@@ -436,8 +439,8 @@ struct FavoritesSidebar: View {
                         if !store.recentCollapsed { ForEach(recents, id: \.path) { recent($0, here: here) } }
                     }
                     if !places.locations.isEmpty {
-                        SidebarHeading(title: "Disks and Cloud", count: places.locations.count, collapsed: store.devicesCollapsed) { fold { store.devicesCollapsed.toggle() } }
-                        if !store.devicesCollapsed { ForEach(places.locations) { location($0, here: here) } }
+                        SidebarHeading(title: "Disks, Servers and Cloud", count: places.locations.count, collapsed: store.devicesCollapsed) { fold { store.devicesCollapsed.toggle() } }
+                        if !store.devicesCollapsed { ForEach(places.locations) { location($0, here: here) }; connectRow }
                     }
                 }
                 .padding(.horizontal, zoomed(8))
@@ -590,6 +593,14 @@ struct FavoritesSidebar: View {
         }
     }
 
+    private var connectRow: some View {
+        Button { workspace.present(.connect(ServerRequest())) } label: {
+            SidebarLabel(name: "Connect to Server…", active: false) { Image(systemName: "plus.circle").font(.ui(13)).foregroundStyle(.secondary).frame(width: zoomed(17)) }
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .help("Connect to a Linux, Windows, Mac or NAS file server (⇧⌘K)")
+    }
     private func location(_ place: SidebarLocation, here: String) -> some View {
         let active = here == place.url.path
         return Button { workspace.visit(place.url, in: Workspace.clickedPlace) } label: {

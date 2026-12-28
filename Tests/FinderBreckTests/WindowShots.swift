@@ -291,6 +291,11 @@ import AppKit
             Section("List View") { ItemOptions(mode: .list) }
             Section("Icon View") { ItemOptions(mode: .icons) }
         }.formStyle(.grouped), height: 640)
+        let servers = ServerList(preferences: UserDefaults(suiteName: NSTemporaryDirectory() + "WindowShots.\(UUID())")!)
+        for address in ["smb://studio-nas/Projects", "smb://192.168.1.20/Backups", "smb://dan@danlinux/My Files"] { if let server = try? ServerAddress(address) { servers.connected(server) } }
+        servers.toggleKept(servers.entries[0])
+        shootSettings("9-connect-to-server", ConnectServerSheet(workspace: workspace, request: ServerRequest(), list: servers).background(.background), height: 420)
+        shootSettings("10-connect-refused", ConnectServerSheet(workspace: workspace, request: ServerRequest(address: "sftp://danlinux", immediately: true), list: servers).background(.background), height: 420)
     }
     private func shootSettings(_ name: String, _ view: some View, height: CGFloat = 460) {
         let settings = OffscreenWindow(contentRect: NSRect(x: -4000, y: -4000, width: 540, height: height), styleMask: [.titled, .closable], backing: .buffered, defer: false)
