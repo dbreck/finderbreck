@@ -462,6 +462,11 @@ code {
   margin-top: 1.25rem;
 }
 
+.hero-note a {
+  color: var(--titanium);
+  text-underline-offset: 0.25em;
+}
+
 .hero-note {
   margin-top: 0.85rem;
   font-size: 0.9rem;
@@ -614,6 +619,7 @@ main {
 
 .stage-glow,
 .kit-shot::before,
+.linux-shot::before,
 .download-art::before {
   position: absolute;
   z-index: -1;
@@ -1164,6 +1170,58 @@ main {
     order: 0;
     width: 100%;
     margin-left: 0;
+  }
+}
+
+/* ---------- Linux ---------- */
+
+.linux-shot {
+  position: relative;
+}
+
+.linux-shot::before {
+  content: "";
+  inset: -14% -18% -22%;
+  background:
+    radial-gradient(ellipse 26% 16% at 66% 80%, rgb(var(--light) / 0.4), transparent),
+    radial-gradient(ellipse 46% 42% at 50% 54%, rgb(var(--light-deep) / 0.36), transparent);
+}
+
+.linux-frame {
+  overflow: hidden;
+  border-radius: var(--r-m);
+  background: var(--frame);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+/* On a phone the whole window would be too small to read, so it shows the pictures pane and Inspector */
+@media (max-width: 639px) {
+  .linux-frame {
+    aspect-ratio: 1540 / 1110;
+  }
+
+  .linux-frame img {
+    width: calc(100% * 2960 / 1540);
+    max-width: none;
+    transform: translateX(-47.97%);
+  }
+}
+
+.linux-get {
+  display: grid;
+  gap: 2.5rem 4rem;
+  margin-top: clamp(2.25rem, 4vw, 3.5rem);
+}
+
+.linux-get .sum,
+.linux-get .facts {
+  align-content: start;
+  margin-top: 0;
+}
+
+@media (min-width: 900px) {
+  .linux-get {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

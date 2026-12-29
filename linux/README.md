@@ -5,7 +5,7 @@ A separate app from the Mac version: GTK 4 and libadwaita in Python, made for Or
 ## Install
 
 ```sh
-sudo dnf install https://github.com/dbreck/finderbreck/releases/download/linux-v0.1.0/finderbreck-0.1.0-1.el10.noarch.rpm
+sudo dnf install https://finderbreck.app/linux.rpm
 ```
 
 Remove it with `sudo dnf remove finderbreck`. Settings are in `~/.config/finderbreck/settings.json`; bookmarks are shared with GNOME Files.
@@ -35,7 +35,7 @@ The version is in `finderbreck/__init__.py`. Add the release to `data/*.metainfo
 - **Server listings leave out details** such as size and hidden state. Check `has_attribute` before reading one.
 - **Open a `PopoverMenu` when idle.** GTK adds the dividers late, and a menu opened sooner cuts off its last items.
 - **File keys live on the file view**, not on the application, or text fields lose Delete, Ctrl+C and Space.
-- **Releases:** the Mac updater and website read GitHub's `releases/latest`. Tag Linux versions `linux-v…` and mark them as prereleases, or Mac updates break.
+- **Releases:** the Mac updater and website read GitHub's `releases/latest`. Tag Linux versions `linux-v…` and mark them as prereleases, or Mac updates break. Then point `/linux.rpm` in `web/vercel.json` at the new file, update the version, date and release notes link in the Linux section of `web/index.html`, and deploy the site. None of that updates by itself.
 
 ## Testing in a real desktop
 

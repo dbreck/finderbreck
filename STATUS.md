@@ -34,6 +34,7 @@ Updated 2026-12-28. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 
 ## Linux version (`linux/`)
 - **0.1.0, published 2026-12-28 as the prerelease `linux-v0.1.0`:** a separate GTK 4 app in Python for Oracle Linux 10 with GNOME, packaged as one RPM for Intel and ARM. Danny's dad is the beta tester. It shares no code with the Mac app. Read `linux/README.md` before changing it, above all the note on GitHub releases: a Linux release must never become "latest".
+- **On the site:** finderbreck.app has a Linux section (`#linux`), and `https://finderbreck.app/linux.rpm` redirects to the current RPM. Both are pinned to a version by hand; the steps are in `linux/README.md` under Releases.
 - Tested in a real GNOME session on Oracle Linux 10.3 (ARM) with Samba, and the installed RPM on emulated Intel. Not yet run on a physical Linux computer.
 
 ## Architectural Gotchas (Preserve for Future Work)

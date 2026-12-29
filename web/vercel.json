@@ -12,6 +12,11 @@
       "permanent": false
     },
     {
+      "source": "/linux.rpm",
+      "destination": "https://github.com/dbreck/finderbreck/releases/download/linux-v0.1.0/finderbreck-0.1.0-1.el10.noarch.rpm",
+      "permanent": false
+    },
+    {
       "source": "/github",
       "destination": "https://github.com/dbreck/finderbreck",
       "permanent": false

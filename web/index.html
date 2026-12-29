@@ -20,8 +20,8 @@
   <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/shots/1-columns-inspector.webp" as="image" type="image/webp" fetchpriority="high" />
   <script>document.documentElement.classList.add('js');</script>
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <script src="app.js?v=4" defer></script>
+  <link rel="stylesheet" href="styles.css?v=5" />
+  <script src="app.js?v=5" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -36,6 +36,7 @@
         <a href="#tour">Tour</a>
         <a href="#web">Web work</a>
         <a href="#shortcuts">Shortcuts</a>
+        <a href="#linux">Linux</a>
         <a href="https://github.com/dbreck/finderbreck" rel="noopener">GitHub</a>
       </nav>
       <a class="btn btn-primary btn-s" href="/download">Download</a>
@@ -53,7 +54,7 @@
             <a class="btn btn-primary" href="/download">Download for Mac</a>
             <a class="link" href="https://github.com/dbreck/finderbreck" rel="noopener">Source on GitHub</a>
           </div>
-          <p class="hero-note">Free. Runs on macOS 14 or later, Apple silicon and&nbsp;Intel.</p>
+          <p class="hero-note">Free. Runs on macOS 14 or later, Apple silicon and&nbsp;Intel. There’s a <a href="#linux">Linux&nbsp;version</a>&nbsp;too.</p>
         </div>
       </div>
 
@@ -296,6 +297,42 @@
         <span class="download-art"><img class="download-icon" src="assets/app-icon.png?v=2" alt="The FinderBreck app icon, a pink letter B with a titanium spine on a black tile." width="512" height="512" loading="lazy" decoding="async" /></span>
       </div>
     </section>
+
+    <!-- Linux: a separate app, so it gets its own window, command and facts -->
+    <section class="section linux" id="linux" aria-labelledby="linux-title">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="linux-title">FinderBreck for&nbsp;Linux.</h2>
+          <p class="lead">A separate app, made for Oracle Linux 10 with GNOME. Two panes, tabs, Quick Look, a terminal and your Samba shares. It’s new, so it’s a&nbsp;beta.</p>
+        </div>
+
+        <figure class="linux-shot">
+          <div class="linux-frame">
+            <img src="assets/shots/6-linux.webp" alt="FinderBreck on Linux with two panes: a project folder in a list on the left and landscape pictures as thumbnails on the right. A connected server is in the sidebar, a selected picture’s details are in the Inspector, and a terminal runs along the bottom." width="2960" height="1768" loading="lazy" decoding="async" />
+          </div>
+        </figure>
+
+        <div class="linux-get">
+          <div class="sum">
+            <p class="sum-label">To install or update it, run this in a terminal</p>
+            <code>sudo dnf install https://finderbreck.app/linux.rpm</code>
+            <div class="hero-cta">
+              <button type="button" class="btn btn-primary" data-copy="sudo dnf install https://finderbreck.app/linux.rpm" data-copy-label="Copy command">Copy command</button>
+              <a class="btn btn-quiet" href="/linux.rpm">Download RPM</a>
+              <a class="link" href="https://github.com/dbreck/finderbreck/releases/tag/linux-v0.1.0" rel="noopener">Release notes</a>
+            </div>
+          </div>
+
+          <dl class="facts">
+            <div><dt>Version</dt><dd>0.1.0 beta, December 28, 2026</dd></div>
+            <div><dt>Requires</dt><dd>Oracle Linux 10 with GNOME</dd></div>
+            <div><dt>Runs on</dt><dd>Intel and ARM</dd></div>
+            <div><dt>Price</dt><dd>Free</dd></div>
+            <div><dt>Only on the Mac for now</dt><dd>Columns, folder sync, tags, Git, image tools, text editing and automatic updates</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="foot">
@@ -305,6 +342,7 @@
         <a href="#tour">Tour</a>
         <a href="#web">Web work</a>
         <a href="#shortcuts">Shortcuts</a>
+        <a href="#linux">Linux</a>
         <a href="https://github.com/dbreck/finderbreck" rel="noopener">GitHub</a>
         <a href="https://github.com/dbreck/finderbreck/releases" rel="noopener">Releases</a>
       </nav>

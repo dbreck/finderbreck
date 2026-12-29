@@ -371,10 +371,10 @@
   document.querySelectorAll('[data-copy-label]').forEach((button) => {
     let timer = 0;
     button.addEventListener('click', async () => {
-      const copied = await copyText(button.dataset.copy, button.parentElement.querySelector('code'));
+      const copied = await copyText(button.dataset.copy, button.closest('.sum').querySelector('code'));
       // Hold the button's width so the shorter label doesn't make it jump.
       if (!button.style.minWidth) button.style.minWidth = `${button.offsetWidth}px`;
-      button.textContent = copied ? 'Copied' : 'Selected, press ⌘C';
+      button.textContent = copied ? 'Copied' : (/Mac|iPhone|iPad/.test(navigator.userAgent) ? 'Selected, press ⌘C' : 'Selected, press Ctrl+C');
       window.clearTimeout(timer);
       timer = window.setTimeout(() => { button.textContent = button.dataset.copyLabel; }, 1600);
     });
