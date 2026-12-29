@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.finderbreck.FinderBreck</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>FinderBreck</name>
+  <summary>Browse files and servers in two panes</summary>
+  <developer id="app.finderbreck"><name>Danny Breckenridge</name></developer>
+  <description>
+    <p>A file browser with two panes, tabs, Quick Look and a built-in terminal. It connects to Samba, Windows, Mac and NAS shares by name, and most things it does to your files can be undone.</p>
+  </description>
+  <launchable type="desktop-id">app.finderbreck.FinderBreck.desktop</launchable>
+  <url type="homepage">https://finderbreck.app</url>
+  <url type="bugtracker">https://github.com/dbreck/finderbreck/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-28"><description><p>First Linux version.</p></description></release>
+  </releases>
+</component>

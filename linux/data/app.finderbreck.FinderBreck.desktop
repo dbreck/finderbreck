@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=FinderBreck
+GenericName=File Browser
+Comment=Browse files and servers in two panes
+Exec=finderbreck %U
+Icon=app.finderbreck.FinderBreck
+Terminal=false
+StartupNotify=true
+StartupWMClass=app.finderbreck.FinderBreck
+Categories=GNOME;GTK;System;FileTools;FileManager;
+Keywords=files;folders;samba;smb;server;network;finder;
+MimeType=inode/directory;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=finderbreck --new-window

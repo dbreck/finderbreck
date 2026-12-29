@@ -29,6 +29,10 @@ swift test
 - **Default File Browser:** one switch in Settings → General (also in the FinderBreck menu) sends “Show in Finder” from other apps, `open .` and folder links to FinderBreck.
 - **Design & Front-End Superpowers:** Rich Media & Code Inspector (checkerboard transparency, dimensions, aspect ratio, DPI, **dominant color palette swatches with click-to-copy `#HEX`**, SVG `<svg>` & Data URI copy, Font specimen preview, inline code preview), Web Image Optimizer (**WebP, AVIF, HEIC, PNG, JPEG, TIFF** with web width presets), live status-bar **Git branch + dirty count** and **Local WP quick-jump** pills, and 2-file Compare (unified text diff & interactive visual image slider).
 
+## Linux
+
+There is a separate version for Oracle Linux 10 with GNOME in [linux/](linux/README.md).
+
 ## Licenses & Third-Party Packages
 
 - [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) 1.99.6 (MIT, license bundled in `Contents/Resources/SwiftTerm-LICENSE.txt`).

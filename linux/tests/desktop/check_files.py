@@ -1,0 +1,12 @@
+from kit import *
+open("/tmp/app.log","w"); p=launch(); d=Drive(); d.move(600,700); d.key("Escape"); time.sleep(.5)
+d.type("doc"); shot("/tmp/s1.png"); d.key("Return"); time.sleep(1); shot("/tmp/s2.png")
+d.key("ctrl+shift+n"); time.sleep(.8); d.type("Made Here"); shot("/tmp/s3.png"); d.key("Return"); check("new folder",wait(lambda:ex(H+"Documents/Made Here")))
+time.sleep(1); d.key("F2"); time.sleep(.8); d.key("ctrl+a"); d.type("Renamed"); d.key("Return"); check("rename",wait(lambda:ex(H+"Documents/Renamed"))); time.sleep(.8)
+d.key("Delete"); check("trash",wait(lambda:not ex(H+"Documents/Renamed"))); time.sleep(1); shot("/tmp/s4.png")
+d.key("ctrl+z"); check("undo trash",wait(lambda:ex(H+"Documents/Renamed"))); time.sleep(1)
+d.type("server"); d.key("ctrl+c"); time.sleep(.5); d.key("alt+Up"); time.sleep(1); d.key("ctrl+v"); check("copy paste",wait(lambda:ex(H+"server log.txt"))); time.sleep(1); shot("/tmp/s5.png")
+d.key("ctrl+x"); time.sleep(.4); d.type("proj"); d.key("Return"); time.sleep(1); d.key("ctrl+v"); check("cut paste",wait(lambda:ex(H+"Projects/server log.txt") and not ex(H+"server log.txt"))); time.sleep(1)
+d.key("ctrl+z"); check("undo move",wait(lambda:ex(H+"server log.txt") and not ex(H+"Projects/server log.txt"))); time.sleep(.6)
+d.key("alt+Home"); time.sleep(1); d.type("back"); time.sleep(.3); shot("/tmp/s6.png"); d.key("space"); time.sleep(1.5); shot("/tmp/s7.png"); d.key("space"); time.sleep(.6)
+check("still running",p.poll() is None); p.terminate(); print("bad:",bad)

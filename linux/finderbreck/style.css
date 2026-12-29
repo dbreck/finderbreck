@@ -1,0 +1,44 @@
+:root { --accent-bg-color: $accent; --accent-fg-color: #fff; --accent-color: $accent_text; --window-bg-color: $bg; --view-bg-color: $view; --sidebar-bg-color: $side; --headerbar-bg-color: $bg; }
+window.fb { background: $bg; color: $text; }
+.fb headerbar { background: linear-gradient($raised_low, $bg); box-shadow: inset 0 -1px $line; min-height: 46px; }
+.fb .tool { background: linear-gradient($raised, $raised_low); box-shadow: inset 0 1px $gloss, 0 1px 2px $line; border: 1px solid $line; border-radius: 9px; min-height: 28px; min-width: 30px; padding: 0 6px; }
+.fb .tool:hover { filter: brightness(1.18); }
+.fb .tool:active { box-shadow: inset 0 2px 4px $line; }
+.fb .tool:checked, .fb .crumb.here, .fb button.tool.go { background: linear-gradient($accent_top, $accent_bottom); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.28), 0 1px 3px $line; }
+.fb .tool:disabled { opacity: .45; }
+.fb .linked > .tool { border-radius: 0; } .fb .linked > .tool:first-child { border-radius: 9px 0 0 9px; } .fb .linked > .tool:last-child { border-radius: 0 9px 9px 0; }
+.fb .crumb { background: linear-gradient($raised, $raised_low); box-shadow: inset 0 1px $gloss, 0 1px 2px $line; border: 1px solid $line; border-radius: 8px; min-height: 24px; padding: 0 9px; font-weight: 500; }
+.fb .crumb.here { font-weight: 700; } .fb .sep { opacity: .4; font-size: 11px; }
+.fb .bar { padding: 7px 9px 4px; } .fb .bar entry { min-height: 28px; border-radius: 9px; background: $view; box-shadow: inset 0 1px 3px $line; }
+.fb tabbar tabbox { background: $bg; } .fb tabbar .box { background: $bg; box-shadow: none; padding: 4px 6px 0; }
+.fb tabbar tab { border-radius: 9px 9px 0 0; margin: 0 1px; } .fb tabbar tab:selected { background: linear-gradient($raised, $raised_low); box-shadow: inset 0 1px $gloss; }
+.fb .pane { border-top: 2px solid transparent; } .fb .dual .pane.active { border-top-color: $accent; } .fb .dual .pane:not(.active) { opacity: .82; }
+.fb .files, .fb .files listview, .fb .files gridview { background: $view; }
+.fb columnview > header { background: $bg; } .fb columnview > header > button { font-weight: 600; padding: 3px 8px; border-right: 1px solid $line; min-height: 24px; }
+.fb columnview { padding: 0 6px; }
+.fb columnview > listview > row { border-radius: 7px; }
+.fb .pane.active row:selected image:not(.thumb), .fb .pane.active gridview > child:selected image:not(.thumb) { filter: brightness(1.55) saturate(.45); }
+.fb columnview > listview > row > cell { padding: 0 8px; min-height: 31px; }
+.fb columnview > listview > row:nth-child(even):not(:selected) { background: $stripe; }
+.fb columnview > listview > row:selected, .fb gridview > child:selected { background: linear-gradient($accent_top, $accent_bottom); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.22); }
+.fb .pane:not(.active) columnview > listview > row:selected, .fb .pane:not(.active) gridview > child:selected { background: $accent_soft; color: $text; box-shadow: inset 0 0 0 1px $accent_line; }
+.fb gridview { padding: 8px; } .fb gridview > child { border-radius: 12px; padding: 8px; margin: 2px; }
+.fb .wide > button { min-height: 30px; border-radius: 9px; background: linear-gradient($raised, $raised_low); box-shadow: inset 0 1px $gloss, 0 1px 2px $line; }
+.fb .dim { opacity: .62; } .fb .ghost { opacity: .55; } .fb .cut { opacity: .4; }
+.fb .drop, .fb row:drop(active) { box-shadow: inset 0 0 0 2px $accent; border-radius: 8px; background: $accent_soft; }
+.fb .thumb { border-radius: 4px; }
+.fb .status { padding: 4px 12px; font-size: 12px; } .fb .jobs { background: linear-gradient($raised, $raised_low); box-shadow: inset 0 1px $gloss; padding: 8px 14px; }
+.fb .side { background: $side; } .fb .side list { background: transparent; padding: 4px 8px 12px; }
+.fb .side row { border-radius: 8px; padding: 0 8px; min-height: 31px; margin: 1px 0; }
+.fb .side row:selected { background: linear-gradient($accent_top, $accent_bottom); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.25), 0 2px 8px $accent_soft; }
+.fb .side .head { font-size: 11.5px; font-weight: 700; opacity: .6; padding: 13px 8px 3px; } .fb .side button { min-height: 22px; min-width: 22px; padding: 0; }
+.fb .side row:not(:selected) image.place { color: $accent_text; }
+.fb .inspector { background: $side; padding: 14px; } .fb .inspector .title { font-weight: 700; font-size: 15px; } .fb .inspector .key { opacity: .6; font-size: 12px; } .fb .inspector .value { font-size: 12.5px; }
+.fb .peek { background: $view; border-radius: 10px; box-shadow: inset 0 0 0 1px $line; padding: 8px; } .fb .peek label { font-family: monospace; font-size: 10.5px; }
+.palette entry { min-height: 44px; font-size: 16px; border-radius: 11px; } .palette row { border-radius: 9px; padding: 8px 12px; margin: 1px 6px; } .palette list { background: transparent; }
+.palette row:selected { background: linear-gradient($accent_top, $accent_bottom); color: #fff; }
+.keycap { font-size: 12px; font-weight: 600; opacity: .7; }
+.quick { background: $view; } .quick textview { font-size: 13px; padding: 14px; } .quick picture { margin: 14px; } .page { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.5); margin: 10px 24px; }
+.new-name { color: $accent_text; font-weight: 600; } .bad { color: var(--error-color); }
+
+.fb popover.menu modelbutton { min-height: 25px; padding-top: 2px; padding-bottom: 2px; }

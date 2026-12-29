@@ -1,0 +1,4 @@
+#!/usr/bin/python3 -s
+import sys
+sys.path.insert(0, "/usr/share/finderbreck")
+import finderbreck.__main__  # noqa: F401

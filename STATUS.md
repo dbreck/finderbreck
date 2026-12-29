@@ -32,6 +32,10 @@ Updated 2026-12-28. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **Servers (v0.1.14):** Go > Connect to Server (`⇧⌘K`, `ConnectServerSheet`, `ServerConnection`, `ServerAddress`) mounts SMB, AFP and NFS through NetFS. macOS asks for the password and keeps it in the Keychain; the app never stores one. Saved, recent and Bonjour servers, `smb://` in `⇧⌘G` and `⌘K`, and a favorite on a disconnected server reconnects it (`ServerList.offline`).
 - **Finder basics (v0.1.14, `FinderBasics.swift`):** Share menu, Get Info (`⌘I`), Open in New Window, Eject (`⌘E`), Empty Trash (`⇧⌘⌫`), Deselect All (`⌥⌘A`), Set as Desktop Picture, more Go places, and a Help menu.
 
+## Linux version (`linux/`)
+- **0.1.0, published 2026-12-28 as the prerelease `linux-v0.1.0`:** a separate GTK 4 app in Python for Oracle Linux 10 with GNOME, packaged as one RPM for Intel and ARM. Danny's dad is the beta tester. It shares no code with the Mac app. Read `linux/README.md` before changing it, above all the note on GitHub releases: a Linux release must never become "latest".
+- Tested in a real GNOME session on Oracle Linux 10.3 (ARM) with Samba, and the installed RPM on emulated Intel. Not yet run on a physical Linux computer.
+
 ## Architectural Gotchas (Preserve for Future Work)
 - **Files on servers go through `ServerFiles`:** servers have no Trash (Move to Trash offers to delete instead, and text saves replace the file in one step without a backup), and many refuse extended attributes, which `NativeCopy` skips for remote destinations only. A move onto a server copies, compares every size, then removes the original. Replacing files on a server is still refused, because there is nowhere to keep the old ones, and so is undoing a copy to one.
 - **Never look inside a folder while drawing:** macOS holds the first look into Desktop, Documents, Downloads or a network folder until its permission question is answered. Sidebar and tab icons did this on the main thread, so a first launch showed no window until the question was answered. Use `AppTheme.iconWithoutWaiting`.
