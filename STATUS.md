@@ -54,6 +54,9 @@ Updated 2026-12-28. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **Keep per-item work out of view updates:** selecting a file in a 4,198-item folder once took 1.4 s of main-thread time. Measure with `FINDERBRECK_PERF_DIR=<folder> swift test -c release -Xswiftc -enable-testing --filter InteractionCostProbe`.
 
 ## Open Items / Next Steps
+- **Linux 0.1.0 is with its beta tester (sent by 2026-12-29).** Next: act on the feedback. If something fails, ask for the output of `finderbreck` run from a terminal.
+- v0.1.14 features not yet tried in the running app: signing in to a server with a password (tests cover it), the delete alert for servers without a Trash, AirDrop, Eject and Empty Trash.
+- Mac gaps still open: SFTP, Put Back from Trash, file locking, and replacing files on a server.
 - Try file dragging, double-click and Icon View drag selection with a real mouse; they have no automated test.
 - The default file browser switch has been tested from the receiving end only; nobody has turned it on yet.
 - Dialogs (Find Files, Trash, Transfer Queue and the rest) don't follow the interface zoom yet.
