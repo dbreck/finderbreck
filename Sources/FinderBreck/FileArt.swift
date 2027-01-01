@@ -8,6 +8,7 @@ import FinderBreckCore
 enum FileFacts {
     static let rasterExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "heif", "tiff", "tif", "bmp", "ico", "icns", "jxl"]
     static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
+    static let convertibleVideoExtensions: Set<String> = VideoConversion.supportedExtensions
     static let documentExtensions: Set<String> = ["svg", "pdf", "psd", "ai", "eps", "webm", "ttf", "otf", "ttc", "woff", "woff2", "key", "pages", "numbers", "docx", "pptx", "xlsx"]
     static let imageExtensions = rasterExtensions.union(["svg"])
 

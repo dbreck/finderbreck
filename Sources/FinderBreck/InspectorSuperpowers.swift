@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import AVFoundation
 import QuickLookThumbnailing
 import ImageIO
 import CoreText
@@ -18,6 +19,8 @@ struct MediaInfo: Sendable {
     let fontPostScript: String?
     let codePreview: String?
     let codeLineCount: Int?
+    var isVideo: Bool = false
+    var durationSeconds: Double? = nil
 
     var aspectRatioLabel: String? {
         guard let w = pixelWidth, let h = pixelHeight, w > 0, h > 0 else { return nil }
@@ -26,6 +29,13 @@ struct MediaInfo: Sendable {
         let rw = w / d, rh = h / d
         if rw <= 32 && rh <= 32 { return "\(rw):\(rh)" }
         return String(format: "%.2f:1", Double(w) / Double(h))
+    }
+
+    var durationLabel: String? {
+        guard let seconds = durationSeconds, seconds.isFinite, seconds > 0 else { return nil }
+        let total = Int(seconds.rounded())
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 }
 
@@ -63,6 +73,21 @@ enum MediaInspectorAnalyzer {
                 pixelWidth: w, pixelHeight: h, colorSpace: profile ?? colorModel, dpi: dpi, hasAlpha: alpha,
                 paletteHex: palette, isSVG: false, isFont: false, fontFamily: nil, fontPostScript: nil,
                 codePreview: nil, codeLineCount: nil
+            )
+        }
+
+        if FileFacts.convertibleVideoExtensions.contains(ext) && !FileFacts.isOnlineOnly(url) {
+            let asset = AVURLAsset(url: url)
+            let videoTrack = asset.tracks(withMediaType: .video).first
+            let upright = videoTrack.map { $0.naturalSize.applying($0.preferredTransform) }
+            let w = upright.map { Int(abs($0.width).rounded()) }.flatMap { $0 > 0 ? $0 : nil }
+            let h = upright.map { Int(abs($0.height).rounded()) }.flatMap { $0 > 0 ? $0 : nil }
+            let duration = CMTimeGetSeconds(asset.duration)
+            return MediaInfo(
+                pixelWidth: w, pixelHeight: h, colorSpace: nil, dpi: nil, hasAlpha: false,
+                paletteHex: [], isSVG: false, isFont: false, fontFamily: nil, fontPostScript: nil,
+                codePreview: nil, codeLineCount: nil, isVideo: true,
+                durationSeconds: duration.isFinite && duration > 0 ? duration : nil
             )
         }
 
@@ -169,6 +194,7 @@ struct InspectorView: View {
     var onEditTags: ((URL) -> Void)?
     var onEditText: ((URL) -> Void)?
     var onConvertImage: ((URL) -> Void)?
+    var onConvertVideo: ((URL) -> Void)?
     var onCopyPath: ((URL, PathCopyFormat) -> Void)?
 
     @State private var metadata: FileMetadata?
@@ -450,17 +476,22 @@ struct InspectorView: View {
 
     @ViewBuilder
     private func mediaSuperpowersCard(_ media: MediaInfo, url: URL) -> some View {
-        if media.pixelWidth != nil || !media.paletteHex.isEmpty || media.isSVG {
+        if media.pixelWidth != nil || !media.paletteHex.isEmpty || media.isSVG || media.isVideo {
             VStack(alignment: .leading, spacing: 8) {
                 if let w = media.pixelWidth, let h = media.pixelHeight {
                     HStack(spacing: 8) {
-                        Label("\(w) × \(h) px", systemImage: "aspectratio").font(.ui(11, weight: .semibold))
+                        Label("\(w) × \(h) px", systemImage: media.isVideo ? "film" : "aspectratio").font(.ui(11, weight: .semibold))
                         if let ratio = media.aspectRatioLabel {
                             Text(ratio).font(.ui(10)).padding(.horizontal, 5).padding(.vertical, 1.5)
                                 .background(.quaternary, in: .rect(cornerRadius: 4))
                         }
+                        if let duration = media.durationLabel {
+                            Text(duration).font(.ui(10).monospacedDigit()).foregroundStyle(.secondary)
+                        }
                         if let dpi = media.dpi { Text("\(dpi) DPI").font(.ui(10)).foregroundStyle(.secondary) }
                     }
+                } else if media.isVideo, let duration = media.durationLabel {
+                    Label("Video · \(duration)", systemImage: "film").font(.ui(11, weight: .semibold))
                 }
                 if let cs = media.colorSpace {
                     Text(cs + (media.hasAlpha ? " · Alpha" : "")).font(.ui(10)).foregroundStyle(.secondary)
@@ -520,6 +551,8 @@ struct InspectorView: View {
                                 copiedHex = "Data URI"
                             }
                         }.controlSize(.mini)
+                    } else if media.isVideo, let onConvertVideo {
+                        Button("Convert Video…") { onConvertVideo(url) }.controlSize(.mini)
                     } else if let onConvertImage {
                         Button("Optimize / WebP…") { onConvertImage(url) }.controlSize(.mini)
                     }

@@ -35,7 +35,7 @@ struct BrowserCommands: Commands {
         CommandGroup(replacing: .undoRedo) { UndoMenu(workspace: workspace) }
         CommandGroup(replacing: .pasteboard) { EditMenu(workspace: workspace) }
         CommandGroup(before: .toolbar) { if let workspace { ViewMenu(workspace: workspace); Divider() } }
-        CommandGroup(after: .toolbar) { ToolbarDisplayMenu() }
+        CommandGroup(after: .toolbar) { ToolbarDisplayMenu(workspace: workspace) }
         CommandGroup(replacing: .help) { HelpMenu() }
         CommandMenu("Go") { if let workspace { GoMenu(workspace: workspace) } }
         CommandMenu("Tools") { if let workspace { ToolsMenuItems(workspace: workspace) } }
@@ -177,11 +177,16 @@ private struct ViewMenu: View {
 }
 
 private struct ToolbarDisplayMenu: View {
+    let workspace: Workspace?
     var body: some View {
         Menu("Toolbar Buttons") {
             Button("Icons and Text") { show(.iconAndLabel) }
             Button("Icons Only") { show(.iconOnly) }
             Button("Text Only") { show(.labelOnly) }
+            if let workspace {
+                Divider()
+                Button("Customize Button Colors…") { workspace.present(.toolbarColors) }
+            }
         }
     }
     private func show(_ mode: NSToolbar.DisplayMode) {

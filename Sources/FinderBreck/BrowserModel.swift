@@ -83,8 +83,8 @@ struct WorkspaceSnapshot: Codable, Equatable {
 
 /// Everything a window can present, one at a time, from anywhere that knows the workspace.
 enum WindowSheet {
-    case search, queue, trash, tabSets, processes, compareFolders
-    case transfer(TransferRequest), archive(ArchiveRequest), convert(ImageConversionRequest), edit(TextEditorRequest), analysis(AnalysisRequest)
+    case search, queue, trash, tabSets, processes, compareFolders, toolbarColors
+    case transfer(TransferRequest), archive(ArchiveRequest), convert(ImageConversionRequest), convertVideo(VideoConversionRequest), edit(TextEditorRequest), analysis(AnalysisRequest)
     case batchRename([URL]), tags([URL]), permissions([URL]), openWith([URL])
     case compareFiles(URL, URL), git(URL)
     case favorite(SidebarNode, group: UUID?, isNew: Bool)

@@ -291,12 +291,14 @@ struct CommandPalette: View {
     private var commands: [PaletteEntry] {
         let tab = tab, items = tab.selected, urls = items.map(\.url), here = tab.url, options = ViewOptions.shared
         let some = !items.isEmpty, images = items.filter { FileFacts.rasterExtensions.contains($0.ext) }.map(\.url)
+        let videos = items.filter { FileFacts.convertibleVideoExtensions.contains($0.ext) }.map(\.url)
         var list: [PaletteEntry?] = [
             command("New Folder", "⇧⌘N", "folder.badge.plus") { workspace.newFolder(in: here, tab: tab) },
             command("View as Icons", "⌘1", "square.grid.2x2", when: tab.viewMode != .icons) { tab.viewMode = .icons; workspace.focusFiles() },
             command("View as List", "⌘2", "list.bullet", when: tab.viewMode != .list) { tab.viewMode = .list; workspace.focusFiles() },
             command("View as Columns", "⌘3", "rectangle.split.3x1", when: tab.viewMode != .columns) { tab.viewMode = .columns; workspace.focusFiles() },
             command("View Options", "Text size, font, icons and columns · ⌘J", "slider.horizontal.3") { workspace.showingViewOptions = true },
+            command("Toolbar Button Colors", "Color-code individual toolbar buttons", "paintpalette") { workspace.present(.toolbarColors) },
             command("Zoom In", "⌘+ · now \(options.zoomLabel)", "plus.magnifyingglass") { options.zoomIn() },
             command("Zoom Out", "⌘− · now \(options.zoomLabel)", "minus.magnifyingglass") { options.zoomOut() },
             command("Actual Size", "⌘0", "1.magnifyingglass", when: options.zoom != 1) { options.zoom = 1 },
@@ -313,6 +315,7 @@ struct CommandPalette: View {
         list += [
             command("Rename \(items.count) Items", "Find and replace, numbering, case", "pencil", when: items.count > 1) { workspace.present(.batchRename(urls)) },
             command("Convert or Optimize Images", "WebP, AVIF, PNG, JPEG, HEIC", "photo.on.rectangle", when: !images.isEmpty) { workspace.present(.convert(ImageConversionRequest(urls: images, destination: here))) },
+            command("Convert Videos", "MP4, MOV, M4V, WebM, GIF, M4A", "film", when: !videos.isEmpty) { workspace.present(.convertVideo(VideoConversionRequest(urls: videos, destination: here))) },
             command("Compress", "", "archivebox", when: some) { workspace.present(.archive(ArchiveRequest(urls: urls, destination: here))) },
             command("Move to Trash", "⌘⌫", "trash", when: some) { workspace.trashSelection() },
             command("Permissions", "", "lock", when: some) { workspace.present(.permissions(urls)) },

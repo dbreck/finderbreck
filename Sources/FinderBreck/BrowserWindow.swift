@@ -132,16 +132,16 @@ struct BrowserWindow: View {
 
     @ToolbarContentBuilder private var navigationToolbar: some CustomizableToolbarContent {
         ToolbarItem(id: "back", placement: .navigation) {
-            Button { tab.back() } label: { Label("Back", systemImage: "chevron.left") }
+            Button { tab.back() } label: { ToolbarItemLabel(id: "back", title: "Back", symbol: "chevron.left") }
                 .disabled(tab.history.isEmpty).help("Back (⌘[)")
         }
         ToolbarItem(id: "forward", placement: .navigation) {
-            Button { tab.forward() } label: { Label("Forward", systemImage: "chevron.right") }
+            Button { tab.forward() } label: { ToolbarItemLabel(id: "forward", title: "Forward", symbol: "chevron.right") }
                 .disabled(tab.future.isEmpty).help("Forward (⌘])")
         }
         ToolbarItem(id: "view", placement: .navigation) {
             Menu { ViewMenuItems(workspace: workspace) } label: {
-                Label("View", systemImage: "rectangle.split.3x1").labelStyle(.titleAndIcon)
+                ToolbarItemLabel(id: "view", title: "View", symbol: "rectangle.split.3x1", showTitleAndIcon: true)
             }
             .help("View, panes and appearance")
         }
@@ -149,100 +149,114 @@ struct BrowserWindow: View {
 
     @ToolbarContentBuilder private var actionToolbar: some CustomizableToolbarContent {
         ToolbarItem(id: "dual-pane") {
-            Menu {
-                Toggle("Two Panes", isOn: $workspace.dual)
-                Section("Arrange") {
-                    Toggle("Side by Side", isOn: Binding(
-                        get: { !workspace.stackedPanes },
-                        set: { _ in workspace.stackedPanes = false }
-                    ))
-                    Toggle("Stacked", isOn: Binding(
-                        get: { workspace.stackedPanes },
-                        set: { _ in workspace.stackedPanes = true }
-                    ))
-                }
-            } label: {
-                Label("Dual Pane", systemImage: workspace.stackedPanes ? "rectangle.split.1x2" : "rectangle.split.2x1")
-            } primaryAction: { workspace.dual.toggle() }
+            ToolbarSplitMenuButton(
+                id: "dual-pane",
+                title: "Dual Pane",
+                symbol: workspace.stackedPanes ? "rectangle.split.1x2" : "rectangle.split.2x1",
+                primaryAction: { workspace.dual.toggle() }
+            ) { menu in
+                menu.add("Two Panes", checked: workspace.dual) { workspace.dual.toggle() }
+                menu.addItem(.separator())
+                menu.addItem(.sectionHeader(title: "Arrange"))
+                menu.add("Side by Side", checked: !workspace.stackedPanes) { workspace.stackedPanes = false }
+                menu.add("Stacked", checked: workspace.stackedPanes) { workspace.stackedPanes = true }
+            }
             .help("Show one or two panes (⇧⌘D)")
         }
         ToolbarItem(id: "new-folder") {
-            Button { workspace.newFolder(in: tab.url, tab: tab) } label: { Label("New Folder", systemImage: "folder.badge.plus") }
+            Button { workspace.newFolder(in: tab.url, tab: tab) } label: { ToolbarItemLabel(id: "new-folder", title: "New Folder", symbol: "folder.badge.plus") }
                 .help("New folder (⇧⌘N)")
         }
         ToolbarItem(id: "copy-path") {
-            Menu {
-                ForEach(PathCopyFormat.allCases) { style in Button(style.rawValue) { workspace.copyPaths(as: style) } }
-            } label: { Label("Path", systemImage: "link") } primaryAction: { workspace.copyPaths(as: .posix) }
+            ToolbarSplitMenuButton(
+                id: "copy-path",
+                title: "Path",
+                symbol: "link",
+                primaryAction: { workspace.copyPaths(as: .posix) }
+            ) { menu in
+                for style in PathCopyFormat.allCases {
+                    menu.add(style.rawValue) { workspace.copyPaths(as: style) }
+                }
+            }
             .help("Copy path (⌥⌘C). Open the menu for other formats.")
         }
         ToolbarItem(id: "quick-look") {
-            Button { QuickLook.shared.toggle(workspace) } label: { Label("Quick Look", systemImage: "eye") }
+            Button { QuickLook.shared.toggle(workspace) } label: { ToolbarItemLabel(id: "quick-look", title: "Quick Look", symbol: "eye") }
                 .disabled(!tab.hasSelection).help("Quick Look (Space)")
         }
         ToolbarItem(id: "trash-delete") {
-            Menu {
-                Button("Move to Trash") { workspace.trashSelection() }.disabled(!tab.hasSelection)
-                Button("Delete Immediately…", role: .destructive) { workspace.deleteSelectionPermanently() }.disabled(!tab.hasSelection)
-                Divider()
-                Button("Open or Empty Trash…") { workspace.present(.trash) }
-            } label: { Label("Trash", systemImage: "trash") } primaryAction: {
-                if tab.hasSelection { workspace.trashSelection() } else { workspace.present(.trash) }
+            ToolbarSplitMenuButton(
+                id: "trash-delete",
+                title: "Trash",
+                symbol: "trash",
+                primaryAction: {
+                    if tab.hasSelection { workspace.trashSelection() } else { workspace.present(.trash) }
+                }
+            ) { menu in
+                let hasSelection = workspace.active.tab.hasSelection
+                menu.add("Move to Trash", enabled: hasSelection) { workspace.trashSelection() }
+                menu.add("Delete Immediately…", enabled: hasSelection) { workspace.deleteSelectionPermanently() }
+                menu.addItem(.separator())
+                menu.add("Open or Empty Trash…") { workspace.present(.trash) }
             }
             .help(tab.hasSelection ? "Move to Trash (⌘⌫)" : "Open the Trash")
         }
         ToolbarItem(id: "file-actions") {
-            Button { workspace.showActionsMenu() } label: { Label("Actions", systemImage: "ellipsis.circle") }
+            Button { workspace.showActionsMenu() } label: { ToolbarItemLabel(id: "file-actions", title: "Actions", symbol: "ellipsis.circle") }
                 .help("Everything you can do with the selection, or with this folder")
         }
     }
 
     @ToolbarContentBuilder private var utilityToolbar: some CustomizableToolbarContent {
         ToolbarItem(id: "find") {
-            Button { workspace.present(.search) } label: { Label("Find", systemImage: "magnifyingglass") }.help("Find files (⌘F)")
+            Button { workspace.present(.search) } label: { ToolbarItemLabel(id: "find", title: "Find", symbol: "magnifyingglass") }.help("Find files (⌘F)")
         }
         ToolbarItem(id: "terminal-shelf") {
-            Button { workspace.shellVisible.toggle() } label: { Label("Terminal", systemImage: "terminal") }.help("Show or hide the terminal (⌥⌘J)")
+            Button { workspace.shellVisible.toggle() } label: { ToolbarItemLabel(id: "terminal-shelf", title: "Terminal", symbol: "terminal") }.help("Show or hide the terminal (⌥⌘J)")
         }
         ToolbarItem(id: "tab-sets") {
-            Button { workspace.present(.tabSets) } label: { Label("Tab Sets", systemImage: "rectangle.stack") }.help("Save and restore sets of tabs")
+            Button { workspace.present(.tabSets) } label: { ToolbarItemLabel(id: "tab-sets", title: "Tab Sets", symbol: "rectangle.stack") }.help("Save and restore sets of tabs")
         }
         ToolbarItem(id: "compare") {
-            Button { workspace.present(.compareFolders) } label: { Label("Sync / Compare", systemImage: "arrow.left.arrow.right") }
+            Button { workspace.present(.compareFolders) } label: { ToolbarItemLabel(id: "compare", title: "Sync / Compare", symbol: "arrow.left.arrow.right") }
                 .disabled(!workspace.dual).help("Compare or sync the two panes")
         }
         ToolbarItem(id: "tools") {
-            Menu { ToolsMenuItems(workspace: workspace) } label: { Label("Tools", systemImage: "wrench.and.screwdriver") }.help("Git, folder size, duplicates and more")
+            Menu { ToolsMenuItems(workspace: workspace) } label: { ToolbarItemLabel(id: "tools", title: "Tools", symbol: "wrench.and.screwdriver") }.help("Git, folder size, duplicates and more")
         }
         ToolbarItem(id: "inspector") {
-            Button { workspace.inspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }.help("Show or hide the Inspector (⌥⌘I)")
+            Button { workspace.inspector.toggle() } label: { ToolbarItemLabel(id: "inspector", title: "Inspector", symbol: "sidebar.right") }.help("Show or hide the Inspector (⌥⌘I)")
         }
         // Optional items, offered under Customize Toolbar.
         ToolbarItem(id: "view-options") {
-            Button { workspace.showingViewOptions.toggle() } label: { Label("View Options", systemImage: "slider.horizontal.3") }.help("Text size, icons and columns (⌘J)")
+            Button { workspace.showingViewOptions.toggle() } label: { ToolbarItemLabel(id: "view-options", title: "View Options", symbol: "slider.horizontal.3") }.help("Text size, icons and columns (⌘J)")
         }.defaultCustomization(.hidden)
         ToolbarItem(id: "queue") {
-            Button { workspace.present(.queue) } label: { Label("Transfer Queue", systemImage: "list.bullet.rectangle") }.help("Running and finished file operations")
+            Button { workspace.present(.queue) } label: { ToolbarItemLabel(id: "queue", title: "Transfer Queue", symbol: "list.bullet.rectangle") }.help("Running and finished file operations")
         }.defaultCustomization(.hidden)
         ToolbarItem(id: "compress") {
-            Button { workspace.present(.archive(ArchiveRequest(urls: chosen, destination: tab.url))) } label: { Label("Compress", systemImage: "archivebox") }
+            Button { workspace.present(.archive(ArchiveRequest(urls: chosen, destination: tab.url))) } label: { ToolbarItemLabel(id: "compress", title: "Compress", symbol: "archivebox") }
                 .disabled(!tab.hasSelection).help("Compress the selection")
         }.defaultCustomization(.hidden)
         ToolbarItem(id: "size-browser") {
-            Button { workspace.present(.analysis(AnalysisRequest(url: tab.url, mode: .size))) } label: { Label("Folder Size", systemImage: "chart.bar") }.help("What takes up space in this folder")
+            Button { workspace.present(.analysis(AnalysisRequest(url: tab.url, mode: .size))) } label: { ToolbarItemLabel(id: "size-browser", title: "Folder Size", symbol: "chart.bar") }.help("What takes up space in this folder")
         }.defaultCustomization(.hidden)
     }
 
     @ToolbarContentBuilder private var conversionToolbar: some CustomizableToolbarContent {
         ToolbarItem(id: "convert-image") {
-            Button { workspace.present(.convert(ImageConversionRequest(urls: chosen, destination: tab.url))) } label: { Label("Convert Image", systemImage: "photo.on.rectangle") }
+            Button { workspace.present(.convert(ImageConversionRequest(urls: chosen, destination: tab.url))) } label: { ToolbarItemLabel(id: "convert-image", title: "Convert Image", symbol: "photo.on.rectangle") }
                 .disabled(!tab.hasSelection).help("Optimize or convert images (WebP, AVIF, PNG, JPEG, HEIC)")
         }
+        ToolbarItem(id: "convert-video") {
+            Button { workspace.present(.convertVideo(VideoConversionRequest(urls: chosen, destination: tab.url))) } label: { ToolbarItemLabel(id: "convert-video", title: "Convert Video", symbol: "film") }
+                .disabled(!tab.hasSelection).help("Convert videos (MP4, MOV, M4V, WebM, GIF, M4A)")
+        }
         ToolbarItem(id: "invisibles") {
-            Button { tab.toggleHidden() } label: { Label("Show Invisibles", systemImage: tab.showHidden ? "eye" : "eye.slash") }.help("Show or hide hidden files (⇧⌘.)")
+            Button { tab.toggleHidden() } label: { ToolbarItemLabel(id: "invisibles", title: "Show Invisibles", symbol: tab.showHidden ? "eye" : "eye.slash") }.help("Show or hide hidden files (⇧⌘.)")
         }.defaultCustomization(.hidden)
         ToolbarItem(id: "palette") {
-            Button { workspace.showingPalette = true } label: { Label("Jump (⌘K)", systemImage: "command") }.help("Jump to a folder or run a command (⌘K)")
+            Button { workspace.showingPalette = true } label: { ToolbarItemLabel(id: "palette", title: "Jump (⌘K)", symbol: "command") }.help("Jump to a folder or run a command (⌘K)")
         }.defaultCustomization(.hidden)
     }
 }
@@ -270,6 +284,7 @@ struct ViewMenuItems: View {
         Picker("Accent Color", selection: Binding(get: { theme.accent }, set: { theme.accent = $0 })) {
             ForEach(AccentPreset.allCases) { Text($0.rawValue).tag($0) }
         }
+        Button("Toolbar Button Colors…") { workspace.present(.toolbarColors) }
     }
 }
 
@@ -330,9 +345,11 @@ private struct SheetContent: View {
         case .tabSets: WorkspacePresetsSheet(workspace: workspace)
         case .processes: ProcessViewerSheet()
         case .compareFolders: CompareSheet(workspace: workspace, left: workspace.left.tab.url, right: workspace.right.tab.url)
+        case .toolbarColors: ToolbarColorsSheet()
         case .transfer(let request): TransferReviewSheet(workspace: workspace, request: request)
         case .archive(let request): ArchiveReviewSheet(workspace: workspace, request: request)
         case .convert(let request): ImageConversionSheet(workspace: workspace, request: request)
+        case .convertVideo(let request): VideoConversionSheet(workspace: workspace, request: request)
         case .edit(let request): TextEditorSheet(workspace: workspace, request: request)
         case .analysis(let request): AnalysisSheet(request: request)
         case .batchRename(let urls): RenameSheet(workspace: workspace, urls: urls)
@@ -479,6 +496,7 @@ private struct InspectorModuleHost: View {
             onEditTags: { workspace.present(.tags([$0])) },
             onEditText: { workspace.present(.edit(TextEditorRequest(url: $0))) },
             onConvertImage: { workspace.present(.convert(ImageConversionRequest(urls: [$0], destination: $0.deletingLastPathComponent()))) },
+            onConvertVideo: { workspace.present(.convertVideo(VideoConversionRequest(urls: [$0], destination: $0.deletingLastPathComponent()))) },
             onCopyPath: { workspace.copyPaths(as: $1, urls: [$0]) }
         )
     }

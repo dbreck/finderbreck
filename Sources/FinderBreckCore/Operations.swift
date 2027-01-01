@@ -4,6 +4,7 @@ import Darwin
 public enum FileOperation: Sendable, Codable {
     case setPermissions(source: URL, expected: PermissionState, mode: UInt16)
     case convertImage(source: URL, destination: URL, expected: FileStamp, options: ImageConversionOptions)
+    case convertVideo(source: URL, destination: URL, expected: FileStamp, options: VideoConversionOptions)
     case editText(source: URL, expected: FileStamp, data: Data)
     case editHex(source: URL, expected: FileStamp, data: Data)
     case bundleArchive(inputs: [ArchiveInput], destination: URL)
@@ -26,6 +27,7 @@ public enum FileOperation: Sendable, Codable {
         switch self {
         case .setPermissions(let source, _, _): return source
         case .convertImage(let source, _, _, _): return source
+        case .convertVideo(let source, _, _, _): return source
         case .editText(let source, _, _), .editHex(let source, _, _): return source
         case .alias(let source, _, _), .extract(let source, _, _), .compress(let source, _), .setTags(let source, _, _, _), .replace(let source, _, _, _), .copy(let source, _), .move(let source, _), .rename(let source, _), .undoMove(let source, _, _), .symbolicLink(let source, _), .trash(let source, _, _), .deletePermanent(let source, _): return source
         case .bundleArchive, .createDirectory, .createFile: return nil
@@ -36,6 +38,7 @@ public enum FileOperation: Sendable, Codable {
         switch self {
         case .setPermissions(let source, _, _): return source
         case .convertImage(_, let destination, _, _): return destination
+        case .convertVideo(_, let destination, _, _): return destination
         case .editText(let source, _, _), .editHex(let source, _, _): return source
         case .alias(_, let destination, _), .extract(_, let destination, _), .compress(_, let destination), .replace(_, let destination, _, _), .copy(_, let destination), .move(_, let destination), .undoMove(_, let destination, _), .symbolicLink(_, let destination): return destination
         case .rename(let source, let name): return source.deletingLastPathComponent().appendingPathComponent(name)
@@ -59,6 +62,9 @@ public struct OperationPlan: Sendable, Codable {
         for operation in operations {
             if case .convertImage(let source, _, let expected, let options) = operation {
                 try ImageConversion.validateOptions(options); try ImageConversion.validateSource(source, expected: expected)
+            }
+            if case .convertVideo(let source, _, let expected, let options) = operation {
+                try VideoConversion.validateOptions(options); try VideoConversion.validateSource(source, expected: expected, options: options)
             }
             if case .editHex(let source, let expected, let data) = operation {
                 try HexFileEditor.validate(data, url: source, expected: expected)
@@ -185,6 +191,7 @@ public struct OperationPlan: Sendable, Codable {
             switch operation {
             case .setPermissions(let source, let expected, let mode): receipts.append(try FilePermissions.apply(mode, to: source, expected: expected))
             case .convertImage(let source, let destination, let expected, let options): try ImageConversion.convert(source: source, destination: destination, expected: expected, options: options)
+            case .convertVideo(let source, let destination, let expected, let options): try VideoConversion.convert(source: source, destination: destination, expected: expected, options: options, control: control)
             case .editText(let source, let expected, let data): receipts.append(contentsOf: try TextFileEditor.save(data, to: source, expected: expected))
             case .editHex(let source, let expected, let data): receipts.append(contentsOf: try HexFileEditor.save(data, to: source, expected: expected))
             case .bundleArchive(let inputs, let destination): try ZipArchive.createBundle(inputs, destination: destination)
@@ -246,7 +253,7 @@ public struct OperationPlan: Sendable, Codable {
             switch operation {
             case .move(let source, _), .rename(let source, _), .undoMove(let source, _, _):
                 if let identity = try? FileIdentity(url: operation.destination) { receipts.append(.undoMove(source: operation.destination, destination: source, identity: identity)) }
-            case .convertImage, .bundleArchive, .alias, .extract, .compress, .copy, .createFile, .symbolicLink:
+            case .convertImage, .convertVideo, .bundleArchive, .alias, .extract, .compress, .copy, .createFile, .symbolicLink:
                 if let identity = try? FileIdentity(url: operation.destination) { receipts.append(.trash(source: operation.destination, identity: identity, requireEmpty: false)) }
             case .createDirectory:
                 if let identity = try? FileIdentity(url: operation.destination) { receipts.append(.trash(source: operation.destination, identity: identity, requireEmpty: true)) }

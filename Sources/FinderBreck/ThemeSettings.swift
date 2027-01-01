@@ -77,6 +77,19 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
     var terminalFollowsFolder: Bool {
         didSet { preferences.set(terminalFollowsFolder, forKey: "terminal.followsFolder") }
     }
+    /// Toolbar item identifier -> `#RRGGBB` hex color. Absent means default macOS monochrome.
+    var toolbarButtonColors: [String: String] {
+        didSet {
+            if let data = try? JSONEncoder().encode(toolbarButtonColors) {
+                preferences.set(data, forKey: "theme.toolbarButtonColors")
+            }
+        }
+    }
+    var toolbarColorStyle: ToolbarColorStyle {
+        didSet {
+            preferences.set(toolbarColorStyle.rawValue, forKey: "theme.toolbarColorStyle")
+        }
+    }
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
@@ -84,6 +97,38 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
         appearance = AppAppearance(rawValue: preferences.string(forKey: "theme.appearance") ?? "") ?? .dark
         tintOrdinaryFolders = preferences.object(forKey: "theme.tintFolders") as? Bool ?? true
         terminalFollowsFolder = preferences.object(forKey: "terminal.followsFolder") as? Bool ?? true
+        toolbarButtonColors = preferences.data(forKey: "theme.toolbarButtonColors")
+            .flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        toolbarColorStyle = ToolbarColorStyle(rawValue: preferences.string(forKey: "theme.toolbarColorStyle") ?? "") ?? .icon
+    }
+
+    func toolbarColor(for id: String) -> Color? {
+        guard let hex = toolbarButtonColors[id], !hex.isEmpty else { return nil }
+        return Color(hex: hex)
+    }
+
+    func toolbarNSColor(for id: String) -> NSColor? {
+        guard let hex = toolbarButtonColors[id], !hex.isEmpty else { return nil }
+        return NSColor(hexString: hex)
+    }
+
+    func setToolbarColor(_ hex: String?, for id: String) {
+        var next = toolbarButtonColors
+        let cleaned = hex?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if cleaned.isEmpty {
+            next.removeValue(forKey: id)
+        } else {
+            next[id] = cleaned.uppercased()
+        }
+        toolbarButtonColors = next
+    }
+
+    func applyToolbarPreset(_ colors: [String: String]) {
+        toolbarButtonColors = colors
+    }
+
+    func resetToolbarColors() {
+        toolbarButtonColors = [:]
     }
 
     var accentColor: Color { accent.swiftUIColor }
@@ -309,6 +354,10 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .tabItem { Label("Appearance", systemImage: "paintbrush") }
 
+            ToolbarColorsEditorContent()
+                .padding(16)
+                .tabItem { Label("Toolbar", systemImage: "paintpalette") }
+
             Form {
                 Section("Everything") { InterfaceOptions() }
                 Section("List View") { ItemOptions(mode: .list) }
@@ -334,7 +383,7 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .tabItem { Label("Developer", systemImage: "hammer") }
         }
-        .frame(width: 540, height: 460)
+        .frame(width: 620, height: 520)
     }
 
     private func note(_ text: String) -> some View { Text(text).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }

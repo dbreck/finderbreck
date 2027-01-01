@@ -165,6 +165,10 @@ struct FileTemplate {
         if !images.isEmpty {
             menu.add("Convert or Optimize Images…", symbol: "photo.on.rectangle") { workspace.present(.convert(ImageConversionRequest(urls: images.map(\.url), destination: folder))) }
         }
+        let videos = items.filter { FileFacts.convertibleVideoExtensions.contains($0.ext) }
+        if !videos.isEmpty {
+            menu.add(videos.count == 1 ? "Convert Video…" : "Convert Videos…", symbol: "film") { workspace.present(.convertVideo(VideoConversionRequest(urls: videos.map(\.url), destination: folder))) }
+        }
         if files && items.count == 2 { menu.add("Compare These Files…", symbol: "square.split.2x1") { workspace.present(.compareFiles(urls[0], urls[1])) } }
         let archives = items.allSatisfy { item in !item.directory && [".zip", ".tar", ".tgz", ".tbz2", ".tar.gz", ".tar.bz2"].contains { item.name.lowercased().hasSuffix($0) } }
         if archives { menu.add("Extract Here…", symbol: "archivebox") { workspace.present(.archive(ArchiveRequest(urls: urls, destination: folder, extract: true))) } }
@@ -190,6 +194,7 @@ struct FileTemplate {
             more.add("Compress to Other Pane…") { workspace.present(.archive(ArchiveRequest(urls: urls, destination: other))) }
             if archives { more.add("Extract to Other Pane…") { workspace.present(.archive(ArchiveRequest(urls: urls, destination: other, extract: true))) } }
             if !images.isEmpty { more.add("Convert Images to Other Pane…") { workspace.present(.convert(ImageConversionRequest(urls: images.map(\.url), destination: other))) } }
+            if !videos.isEmpty { more.add("Convert Videos to Other Pane…") { workspace.present(.convertVideo(VideoConversionRequest(urls: videos.map(\.url), destination: other))) } }
         }
 
         menu.addDivider()
