@@ -431,13 +431,14 @@ class Window(Adw.ApplicationWindow):
 
     # Jobs
 
-    def run_job(self, kind, title, sources, dest=None, done=None, quiet=False):
+    def run_job(self, kind, title, sources, dest=None, done=None, quiet=False, convert=None):
         def ask(source, existing, folders):
             answer, ready = [], threading.Event()
             GLib.idle_add(lambda: dialogs.conflict(self, job, source, existing, folders, lambda *a: (answer.extend(a), ready.set())) and False)
             ready.wait()
             return tuple(answer)
         job = ops.Job(kind, title, sources, dest, ask, lambda j: GLib.idle_add(lambda: self._finished(j, done, quiet) and False))
+        job.convert = convert
         self.jobs.append(job)
         GLib.timeout_add(350, self._progress)
         self.app.hold()
@@ -491,7 +492,7 @@ class Window(Adw.ApplicationWindow):
         count = len(job.sources) or len(job.made)
         what = f"“{(job.made or job.sources)[0].get_basename()}”" if count == 1 and job.kind != "restore" else f"{count} item{'' if count == 1 else 's'}"
         kept = f", {job.kept} left as {'it was' if job.kept == 1 else 'they were'}" if job.kept else ""
-        words = {"copy": "Copied {}", "move": "Moved {}", "trash": "Moved {} to the Trash", "delete": "Deleted {}", "restore": "Put back {}", "rename": "Renamed {}", "undo": "Undone"}
+        words = {"copy": "Copied {}", "move": "Moved {}", "trash": "Moved {} to the Trash", "delete": "Deleted {}", "restore": "Put back {}", "rename": "Renamed {}", "convert": "Converted {}", "undo": "Undone"}
         return words[job.kind].replace("{}", what) + kept
 
     def _report(self, job):
@@ -621,49 +622,7 @@ class Window(Adw.ApplicationWindow):
         dialogs.ConvertVideo(self, videos, folder_path, self._run_video_conversion).present(self)
 
     def _run_video_conversion(self, pairs, options):
-        folder = self.view.folder
-        job = ops.Job("copy", "Converting video", [Gio.File.new_for_path(src) for src, _ in pairs])
-        self.jobs.append(job)
-        GLib.timeout_add(350, self._progress)
-
-        def run():
-            made = []
-            for index, (src, dst) in enumerate(pairs):
-                job.check()
-                job.current = os.path.basename(dst)
-                job.fraction = index / max(1, len(pairs))
-                out = video.convert(
-                    src, dst,
-                    fmt=options["fmt"],
-                    resolution=options["resolution"],
-                    codec=options["codec"],
-                    strip_audio=options["strip_audio"],
-                    optimize_web=options["optimize_web"],
-                    check=job.check,
-                )
-                made.append(out)
-                job.fraction = (index + 1) / max(1, len(pairs))
-            return made
-
-        def done(made, error):
-            self.jobs.remove(job)
-            self.job_row.set_reveal_child(bool(self.jobs))
-            if isinstance(error, ops.Stopped):
-                self.toast("Stopped")
-            elif error:
-                dialogs.ask(self, "That didn’t work", ops.explain(error), [("cancel", "OK")], lambda _k: None)
-            elif made:
-                files = [Gio.File.new_for_path(p) for p in made]
-                job.undo, job.made = [("made", f) for f in files], files
-                self.undos.append(job)
-                label = f"Converted “{files[0].get_basename()}”" if len(files) == 1 else f"Converted {len(files)} videos"
-                self.toast(label, True)
-                if folder.equal(self.view.folder):
-                    self.view.wanted = [f.get_basename() for f in files]
-                    self.view.load()
-            self.selection_changed()
-
-        work(run, done)
+        self.run_job("convert", "Converting", [Gio.File.new_for_path(src) for src, _ in pairs], convert=(pairs, options))
 
     def permissions(self):
         dialogs.permissions(self, self.view.selection(), lambda problems: (self.view.load(), self.toast(problems[0] if problems else "Permissions changed")))

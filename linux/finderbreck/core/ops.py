@@ -11,6 +11,7 @@ import time
 import uuid
 from urllib.parse import unquote
 from gi.repository import Gio, GLib
+from . import video
 from .paths import split_name
 
 NOFOLLOW = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS
@@ -131,6 +132,21 @@ class Job:
         if self.total:
             return min(1, (self.finished + self._part) / self.total)
         return self.files_done / self.files if self.files else 0
+
+    def do_convert(self):
+        """`convert` is ([(source path, new path)], options for video.convert)."""
+        pairs, options = self.convert
+        self.files = len(pairs)
+        for source, target in pairs:
+            self.check()
+            self.current = os.path.basename(target)
+            try:
+                made = Gio.File.new_for_path(video.convert(source, target, check=self.check, **options))
+                self.made.append(made)
+                self.undo.append(("made", made))
+            except (OSError, RuntimeError, ValueError) as error:
+                self.errors.append((Gio.File.new_for_path(source), explain(error)))
+            self.files_done += 1
 
     def fail(self, file, error):
         if failed_with(error, E.CANCELLED):

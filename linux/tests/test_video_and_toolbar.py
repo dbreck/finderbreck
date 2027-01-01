@@ -20,6 +20,8 @@ class VideoCoreTests(unittest.TestCase):
         ffmpeg = video.find_ffmpeg()
         if not ffmpeg:
             self.skipTest("ffmpeg not installed")
+        if "libx264" not in video.encoders():
+            self.skipTest("this ffmpeg can't make H.264")
         path = os.path.join(self.root, name)
         subprocess.check_call(
             [
@@ -67,6 +69,32 @@ class VideoCoreTests(unittest.TestCase):
             h.write(b"keep")
         _, collision = video.preview([good], self.root, "mp4")
         self.assertEqual(collision[0], "Already exists")
+
+    def test_needed_encoder(self):
+        self.assertEqual(video.needed_encoder("mp4"), "libx264")
+        self.assertEqual(video.needed_encoder("mov", "hevc"), "libx265")
+        self.assertEqual(video.needed_encoder("m4v", "hevc"), "libx264")
+        self.assertEqual(video.needed_encoder("webm", "hevc"), "libvpx-vp9")
+
+    def test_cut_down_ffmpeg_is_not_enough(self):
+        self.assertFalse(video.can_make("webm", "h264", {"libvpx-vp9", "libopenh264"}))
+        self.assertFalse(video.can_make("mp4", "hevc", {"libx264"}))
+        self.assertTrue(video.can_make("webm", "h264", {"libx264", "libvpx-vp9"}))
+
+    def test_conversion_job_keeps_going_after_a_bad_file(self):
+        from finderbreck.core import ops
+        good = self._make_sample_mov("good.mov")
+        bad = os.path.join(self.root, "bad.mov")
+        with open(bad, "wb") as h:
+            h.write(b"not a video")
+        pairs, problems = video.preview([bad, good], self.root, "mp4")
+        self.assertFalse(problems)
+        job = ops.Job("convert", "Converting", [])
+        job.convert = (pairs, {"fmt": "mp4", "resolution": "720p", "codec": "h264"})
+        job.run()
+        self.assertEqual([f.get_basename() for f in job.made], ["good.mp4"])
+        self.assertEqual([f.get_basename() for f, _ in job.errors], ["bad.mov"])
+        self.assertEqual((len(job.undo), job.fraction), (1, 1))
 
     def test_real_mov_conversions_and_mute(self):
         src = self._make_sample_mov("clip.mov")

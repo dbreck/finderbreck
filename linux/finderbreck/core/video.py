@@ -42,6 +42,37 @@ def find_ffmpeg():
     return shutil.which("ffmpeg")
 
 
+# Oracle Linux has no ffmpeg of its own, and the ffmpeg-free in EPEL can't read or make H.264. RPM Fusion's can.
+INSTALL = (
+    "sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-10.noarch.rpm\n"
+    "sudo dnf install ffmpeg --allowerasing"
+)
+
+
+def encoders():
+    """Names of the encoders the installed ffmpeg has. Empty without ffmpeg."""
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        return frozenset()
+    try:
+        out = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return frozenset()
+    rows = (line.split() for line in out.decode("utf-8", "replace").splitlines())
+    return frozenset(row[1] for row in rows if len(row) > 2)
+
+
+def needed_encoder(fmt, codec="h264"):
+    if fmt in ("mp4", "mov") and codec == "hevc":
+        return "libx265"
+    return {"webm": "libvpx-vp9", "gif": "gif", "m4a": "aac"}.get(fmt, "libx264")
+
+
+def can_make(fmt, codec, available):
+    """An ffmpeg without libx264 is the cut-down one, which can't read most videos either."""
+    return "libx264" in available and needed_encoder(fmt, codec) in available
+
+
 def find_ffprobe():
     return shutil.which("ffprobe")
 
@@ -166,7 +197,7 @@ def convert(source, destination, fmt="mp4", resolution="original", codec="h264",
     """Converts one local video file into destination without overwriting existing files."""
     ffmpeg = find_ffmpeg()
     if not ffmpeg:
-        raise RuntimeError("Video conversion needs ffmpeg. Install it first (for example: sudo dnf install ffmpeg).")
+        raise RuntimeError("Video conversion needs ffmpeg, which isn’t installed.")
     if os.path.islink(source) or not os.path.isfile(source):
         raise ValueError(f"“{os.path.basename(source)}” is not a regular file.")
     if os.path.getsize(source) == 0:

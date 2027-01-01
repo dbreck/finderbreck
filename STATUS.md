@@ -33,8 +33,8 @@ Updated 2027-01-01. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **Finder basics (v0.1.14, `FinderBasics.swift`):** Share menu, Get Info (`⌘I`), Open in New Window, Eject (`⌘E`), Empty Trash (`⇧⌘⌫`), Deselect All (`⌥⌘A`), Set as Desktop Picture, more Go places, and a Help menu.
 
 ## Linux version (`linux/`)
-- **0.1.0, published 2026-12-28 as the prerelease `linux-v0.1.0`:** a separate GTK 4 app in Python for Oracle Linux 10 with GNOME, packaged as one RPM for Intel and ARM. Danny's dad is the beta tester. It shares no code with the Mac app. Read `linux/README.md` before changing it, above all the note on GitHub releases: a Linux release must never become "latest".
-- **In the repo as 0.1.1, not released yet (2026-12-31):** video conversion (`linux/finderbreck/core/video.py` + `ConvertVideo` dialog via `ffmpeg`: MP4/MOV/M4V/WebM/GIF/M4A, Original/1080p/720p/Compact, H.264/HEVC, fast-start, mute, Stop/Undo, header button, context menu, `Ctrl+K`, Inspector) and per-button customizable toolbar colors (`linux/finderbreck/core/toolbar_colors.py` + `ToolbarColors` dialog & Preferences -> Toolbar tab: Icon Color & Colored Button styles, presets, swatches, custom GTK 4 color picker).
+- **Latest: 0.1.1, published 2027-01-01 as the prerelease `linux-v0.1.1`:** a separate GTK 4 app in Python for Oracle Linux 10 with GNOME, packaged as one RPM for Intel and ARM. Danny's dad is the beta tester. It shares no code with the Mac app. Read `linux/README.md` before changing it, above all the note on GitHub releases: a Linux release must never become "latest".
+- **New in 0.1.1:** video conversion (`linux/finderbreck/core/video.py` + `ConvertVideo` dialog via `ffmpeg`: MP4/MOV/M4V/WebM/GIF/M4A, Original/1080p/720p/Compact, H.264/HEVC, fast-start, mute, Stop/Undo, header button, context menu, `Ctrl+K`, Inspector) and per-button customizable toolbar colors (`linux/finderbreck/core/toolbar_colors.py` + `ToolbarColors` dialog & Preferences -> Toolbar tab: Icon Color & Colored Button styles, presets, swatches, custom GTK 4 color picker).
 - **On the site:** finderbreck.app has a Linux section (`#linux`), and `https://finderbreck.app/linux.rpm` redirects to the current RPM. Both are pinned to a version by hand; the steps are in `linux/README.md` under Releases.
 - Tested in a real GNOME session on Oracle Linux 10.3 (ARM) with Samba, and the installed RPM on emulated Intel. Not yet run on a physical Linux computer.
 
@@ -55,9 +55,8 @@ Updated 2027-01-01. FinderBreck is a native macOS 14+ file browser (SwiftUI + Ap
 - **Keep per-item work out of view updates:** selecting a file in a 4,198-item folder once took 1.4 s of main-thread time. Measure with `FINDERBRECK_PERF_DIR=<folder> swift test -c release -Xswiftc -enable-testing --filter InteractionCostProbe`.
 
 ## Open Items / Next Steps
-- **Linux 0.1.0 is with its beta tester (sent by 2026-12-29).** Next: act on the feedback. If something fails, ask for the output of `finderbreck` run from a terminal.
+- **Linux 0.1.0 is with its beta tester (sent by 2026-12-29); they have not been told about 0.1.1 yet.** Next: act on the feedback. If something fails, ask for the output of `finderbreck` run from a terminal.
 - v0.1.14 features not yet tried in the running app: signing in to a server with a password (tests cover it), the delete alert for servers without a Trash, AirDrop, Eject and Empty Trash.
-- Linux 0.1.1 (video conversion, toolbar colors) needs its RPM, a `linux-v0.1.1` prerelease and the site's Linux link when Danny wants it out.
 - Mac gaps still open: SFTP, Put Back from Trash, file locking, and replacing files on a server.
 - Try file dragging, double-click and Icon View drag selection with a real mouse; they have no automated test.
 - The default file browser switch has been tested from the receiving end only; nobody has turned it on yet.

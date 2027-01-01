@@ -428,7 +428,7 @@ class ConvertVideo(Adw.Dialog):
         self.add_css_class("fb")
         self.sources, self.destination, self.done = sources, destination, done
         self.pairs, self.problems = [], {}
-        self.has_ffmpeg = bool(video.find_ffmpeg())
+        self.encoders = video.encoders()
 
         group = Adw.PreferencesGroup()
         self.fmt = Adw.ComboRow(title="Format", model=Gtk.StringList.new([row[1] for row in video.FORMATS]), selected=0)
@@ -448,12 +448,14 @@ class ConvertVideo(Adw.Dialog):
         box.append(Gtk.Label(label="Destination: " + destination, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["dim", "caption"]))
         box.append(group)
 
-        if not self.has_ffmpeg:
-            warn = Gtk.Label(
-                label="ffmpeg is not installed yet. Install it to convert videos (for example: sudo dnf install ffmpeg).",
-                wrap=True, xalign=0, css_classes=["bad"],
-            )
-            box.append(warn)
+        self.help = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.help_text = Gtk.Label(wrap=True, xalign=0, css_classes=["bad"])
+        commands = Gtk.Label(label=video.INSTALL, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, selectable=True, can_focus=False, css_classes=["monospace", "caption"])
+        copy = Gtk.Button(label="Copy Commands", css_classes=["tool"], halign=Gtk.Align.START)
+        copy.connect("clicked", lambda b: (window.get_clipboard().set(video.INSTALL), b.set_label("Copied")))
+        for part in (self.help_text, commands, copy):
+            self.help.append(part)
+        box.append(self.help)
 
         note = Gtk.Label(
             label="Creates new files without overwriting existing names. Resizing never upscales and preserves aspect ratio.",
@@ -509,7 +511,14 @@ class ConvertVideo(Adw.Dialog):
             text = os.path.basename(dst) + (f"  ({reason})" if reason else "")
             row.append(Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["bad"] if reason else ["new-name"]))
             self.lines.append(row)
-        self.go.set_sensitive(self.has_ffmpeg and not self.problems and bool(self.pairs))
+        able = video.can_make(opts["fmt"], opts["codec"], self.encoders)
+        self.help.set_visible(not able)
+        if not able:
+            self.help_text.set_label(
+                ("The ffmpeg on this computer is a cut-down version that can’t convert most videos. Run these two commands in a terminal to get the full one, then open this window again."
+                 if self.encoders else
+                 "Converting videos needs ffmpeg, a free program Oracle Linux doesn’t include. Run these two commands in a terminal, then open this window again."))
+        self.go.set_sensitive(able and not self.problems and bool(self.pairs))
 
     def _start(self, *_):
         opts = self._options()

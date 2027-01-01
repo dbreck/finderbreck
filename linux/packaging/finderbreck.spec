@@ -47,7 +47,7 @@ HOME=$(mktemp -d) PYTHONPATH=. dbus-run-session -- %{python3} -B -m unittest dis
 %{_datadir}/icons/hicolor/*/apps/app.finderbreck.FinderBreck.png
 
 %changelog
-* Thu Dec 31 2026 Danny Breckenridge - 0.1.1-1
+* Fri Jan 01 2027 Danny Breckenridge - 0.1.1-1
 - Add batch video conversion (MP4, MOV, M4V, WebM, GIF, M4A via ffmpeg)
 - Add per-button customizable toolbar colors (Icon Color and Colored Button modes)
 
