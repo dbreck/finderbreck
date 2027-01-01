@@ -7,8 +7,9 @@ from .items import place_name
 from .settings import settings
 
 
-def tool(icon, tip, action=None, toggle=False, **more):
-    button = (Gtk.ToggleButton if toggle else Gtk.Button)(icon_name=icon, tooltip_text=tip, css_classes=["tool"], valign=Gtk.Align.CENTER, **more)
+def tool(icon, tip, action=None, toggle=False, button_id=None, **more):
+    classes = ["tool", f"tb-{button_id}"] if button_id else ["tool"]
+    button = (Gtk.ToggleButton if toggle else Gtk.Button)(icon_name=icon, tooltip_text=tip, css_classes=classes, valign=Gtk.Align.CENTER, **more)
     if action:
         button.set_action_name(action)
     return button
@@ -28,9 +29,9 @@ class Pane(Gtk.Box):
         self.append(self.tabbar)
 
         bar = Gtk.Box(spacing=7, css_classes=["bar"])
-        self.back = tool("go-previous-symbolic", "Back (Alt+Left)")
-        self.forward = tool("go-next-symbolic", "Forward (Alt+Right)")
-        self.above = tool("go-up-symbolic", "Enclosing Folder (Alt+Up)")
+        self.back = tool("go-previous-symbolic", "Back (Alt+Left)", button_id="back")
+        self.forward = tool("go-next-symbolic", "Forward (Alt+Right)", button_id="forward")
+        self.above = tool("go-up-symbolic", "Enclosing Folder (Alt+Up)", button_id="up")
         for button, name in ((self.back, "back"), (self.forward, "forward"), (self.above, "up")):
             button.connect("clicked", lambda _b, n=name: (window.activate_pane(self), getattr(self.view, n)()))
         moves = Gtk.Box(css_classes=["linked"])
@@ -53,7 +54,7 @@ class Pane(Gtk.Box):
         self.where.add_named(self.trail, "crumbs")
         self.where.add_named(self.path, "path")
         bar.append(self.where)
-        edit = tool("document-edit-symbolic", "Type a Path (Ctrl+L)")
+        edit = tool("document-edit-symbolic", "Type a Path (Ctrl+L)", button_id="edit-path")
         edit.connect("clicked", lambda *_: self.edit_path())
         bar.append(edit)
         self.append(bar)
@@ -64,7 +65,7 @@ class Pane(Gtk.Box):
         self.filter.connect("stop-search", lambda *_: (self.filter.set_text(""), self.view.take_focus()))
         self.filter.connect("activate", lambda *_: self.view.take_focus())
         second.append(self.filter)
-        self.as_list, self.as_icons = tool("view-list-symbolic", "List (Ctrl+1)", toggle=True), tool("view-grid-symbolic", "Icons (Ctrl+2)", toggle=True)
+        self.as_list, self.as_icons = tool("view-list-symbolic", "List (Ctrl+1)", toggle=True, button_id="view-list"), tool("view-grid-symbolic", "Icons (Ctrl+2)", toggle=True, button_id="view-icons")
         self.as_icons.set_group(self.as_list)
         views = Gtk.Box(css_classes=["linked"])
         for button, mode in ((self.as_list, "list"), (self.as_icons, "icons")):

@@ -4,7 +4,7 @@ import threading
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 from . import dialogs, theme
 from .background import work
-from .core import archive, ops, servers
+from .core import archive, ops, servers, video
 from .core.paths import FORMATS, split_name
 from .folderview import accept_files
 from .inspector import Inspector
@@ -23,7 +23,7 @@ COMMANDS = [
     ("Files", "Open", "open", "Enter", None), ("Files", "Open in New Tab", "open-tab", "Ctrl+Enter", None), ("Files", "Quick Look", "quick-look", "Space", None), ("Files", "New Folder…", "new-folder", "Ctrl+Shift+N", "<Control><Shift>n"),
     ("Files", "New Text File…", "new-file", "", None), ("Files", "Rename…", "rename", "F2", None), ("Files", "Duplicate", "duplicate", "Ctrl+D", None), ("Files", "Move to Trash", "trash", "Delete", None),
     ("Files", "Delete Permanently…", "delete", "Shift+Delete", None), ("Files", "Copy to Other Pane", "copy-across", "Shift+F5", "<Shift>F5"), ("Files", "Move to Other Pane", "move-across", "Shift+F6", "<Shift>F6"),
-    ("Files", "Compress to .zip", "zip", "", None), ("Files", "Compress to .tar.gz", "targz", "", None), ("Files", "Extract Here", "extract", "", None), ("Files", "Permissions…", "permissions", "", None), ("Files", "SHA-256 Checksum…", "checksum", "", None),
+    ("Files", "Compress to .zip", "zip", "", None), ("Files", "Compress to .tar.gz", "targz", "", None), ("Files", "Extract Here", "extract", "", None), ("Files", "Convert Videos…", "convert-video", "", None), ("Files", "Permissions…", "permissions", "", None), ("Files", "SHA-256 Checksum…", "checksum", "", None),
     ("Files", "Empty Trash…", "empty-trash", "", None),
     ("Edit", "Undo", "undo", "Ctrl+Z", None), ("Edit", "Cut", "cut", "Ctrl+X", None), ("Edit", "Copy", "copy", "Ctrl+C", None), ("Edit", "Paste", "paste", "Ctrl+V", None), ("Edit", "Select All", "select-all", "Ctrl+A", None), ("Edit", "Select None", "select-none", "Ctrl+Shift+A", None),
     ("Edit", "Copy Path", "copy-plain-path", "Ctrl+Alt+C", "<Control><Alt>c"),
@@ -32,7 +32,7 @@ COMMANDS = [
     ("Go", "Home", "home", "Alt+Home", "<Alt>Home"), ("Go", "Add This Folder to Bookmarks", "bookmark", "Ctrl+B", "<Control>b"),
     ("View", "As List", "view-list", "Ctrl+1", "<Control>1"), ("View", "As Icons", "view-icons", "Ctrl+2", "<Control>2"), ("View", "Two Panes", "dual", "F3", "F3"), ("View", "Terminal", "terminal", "F4", "F4"), ("View", "Inspector", "inspector", "F9", "F9"),
     ("View", "Show Hidden Files", "hidden", "Ctrl+H", "<Control>h"), ("View", "Other Pane", "switch-pane", "F6", "F6"), ("View", "Bigger Icons", "zoom-in", "Ctrl++", "<Control>plus|<Control>equal|<Control>KP_Add"), ("View", "Smaller Icons", "zoom-out", "Ctrl+−", "<Control>minus|<Control>KP_Subtract"),
-    ("View", "Refresh", "refresh", "F5", "F5|<Control>r"),
+    ("View", "Refresh", "refresh", "F5", "F5|<Control>r"), ("View", "Toolbar Button Colors…", "toolbar-colors", "", None),
     ("Window", "New Tab", "new-tab", "Ctrl+T", "<Control>t"), ("Window", "Close Tab", "close-tab", "Ctrl+W", "<Control>w"), ("Window", "Reopen Closed Tab", "reopen-tab", "Ctrl+Shift+T", "<Control><Shift>t"), ("Window", "Next Tab", "next-tab", "Ctrl+Page Down", "<Control>Page_Down|<Control>Tab"),
     ("Window", "Previous Tab", "previous-tab", "Ctrl+Page Up", "<Control>Page_Up|<Control><Shift>Tab"), ("Window", "New Window", "new-window", "Ctrl+N", "<Control>n"), ("Window", "Preferences…", "preferences", "Ctrl+,", "<Control>comma"), ("Window", "Keyboard Shortcuts", "shortcuts", "Ctrl+?", "<Control>question"),
 ]
@@ -95,19 +95,20 @@ class Window(Adw.ApplicationWindow):
     def _build(self):
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="FinderBreck"))
         self.heading = header.get_title_widget()
-        jump = tool("edit-find-symbolic", "Jump To (Ctrl+K)", "win.palette")
-        server = tool("network-server-symbolic", "Connect to Server (Ctrl+Shift+K)", "win.connect")
-        folder = tool("folder-new-symbolic", "New Folder (Ctrl+Shift+N)", "win.new-folder")
-        for button in (jump, server, folder):
+        jump = tool("edit-find-symbolic", "Jump To (Ctrl+K)", "win.palette", button_id="jump")
+        server = tool("network-server-symbolic", "Connect to Server (Ctrl+Shift+K)", "win.connect", button_id="server")
+        folder = tool("folder-new-symbolic", "New Folder (Ctrl+Shift+N)", "win.new-folder", button_id="new-folder")
+        conv_video = tool("video-x-generic-symbolic", "Convert Video (MP4, MOV, M4V, WebM, GIF, M4A)", "win.convert-video", button_id="convert-video")
+        for button in (jump, server, folder, conv_video):
             header.pack_start(button)
-        main = Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text="Menu", primary=True, css_classes=["tool-menu"], menu_model=menu(
+        main = Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text="Menu", primary=True, css_classes=["tool-menu", "tb-menu"], menu_model=menu(
             [("New Window", "new-window"), ("New Tab", "new-tab"), ("Reopen Closed Tab", "reopen-tab")], [("Undo", "undo"), ("Paste", "paste"), ("Select All", "select-all")],
             [("Jump To…", "palette"), ("Find Files…", "find"), ("Connect to Server…", "connect"), ("Add Folder to Bookmarks", "bookmark")],
             [("Two Panes", "dual"), ("Inspector", "inspector"), ("Terminal", "terminal"), ("Hidden Files", "hidden")],
-            [("Empty Trash…", "empty-trash")], [("Preferences…", "preferences"), ("Keyboard Shortcuts", "shortcuts"), ("About FinderBreck", "about")]))
+            [("Empty Trash…", "empty-trash")], [("Toolbar Button Colors…", "toolbar-colors"), ("Preferences…", "preferences"), ("Keyboard Shortcuts", "shortcuts"), ("About FinderBreck", "about")]))
         header.pack_end(main)
-        for icon, tip, action in (("sidebar-show-right-symbolic", "Inspector (F9)", "win.inspector"), ("utilities-terminal-symbolic", "Terminal (F4)", "win.terminal"), ("view-dual-symbolic", "Two Panes (F3)", "win.dual")):
-            header.pack_end(tool(icon, tip, action, toggle=True))
+        for icon, tip, action, bid in (("sidebar-show-right-symbolic", "Inspector (F9)", "win.inspector", "inspector"), ("utilities-terminal-symbolic", "Terminal (F4)", "win.terminal", "terminal"), ("view-dual-symbolic", "Two Panes (F3)", "win.dual", "dual")):
+            header.pack_end(tool(icon, tip, action, toggle=True, button_id=bid))
         self.sidebar, self.inspector, self.terminal = Sidebar(self), Inspector(self), Terminal(self)
         self.split = Gtk.Paned(start_child=self.panes[0], end_child=self.panes[1], shrink_start_child=False, shrink_end_child=False, wide_handle=False, vexpand=True)
         self.deck = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, start_child=self.split, end_child=self.terminal, shrink_start_child=False, shrink_end_child=False, resize_end_child=False)
@@ -173,8 +174,9 @@ class Window(Adw.ApplicationWindow):
         if self.quick and len(chosen) == 1:
             self.quick.show_item(chosen[0])
         trash, some, one = view.folder.get_uri() == "trash:///", bool(chosen), len(chosen) == 1
+        has_videos = any(not i.is_dir and is_local(i.file) and video.is_video(i.name) for i in chosen)
         enabled = {"open": some, "open-tab": some, "quick-look": some, "rename": some and not trash, "duplicate": some and not trash, "trash": some and not trash, "delete": some, "cut": some and not trash, "copy": some, "copy-path": some or not trash,
-                   "zip": some and not trash, "targz": some and not trash, "permissions": some and not trash and all(is_local(i.file) for i in chosen), "checksum": one and not chosen[0].is_dir and bool(chosen[0].file.get_path()), "restore": some and trash,
+                   "zip": some and not trash, "targz": some and not trash, "convert-video": has_videos and not trash and bool(readable_path(view.folder)), "permissions": some and not trash and all(is_local(i.file) for i in chosen), "checksum": one and not chosen[0].is_dir and bool(chosen[0].file.get_path()), "restore": some and trash,
                    "extract": one and not trash and archive.can_extract(chosen[0].name), "copy-across": some and settings["dual"], "move-across": some and settings["dual"] and not trash, "paste": not trash, "new-folder": not trash, "new-file": not trash, "undo": bool(self.undos),
                    "back": bool(view.history), "forward": bool(view.future), "open-with": one and not chosen[0].is_dir, "reopen-tab": bool(self.closed)}
         for name, on in enumerate_dict(enabled):
@@ -186,6 +188,8 @@ class Window(Adw.ApplicationWindow):
             self.inspector.shown = None
             for view in self.views():
                 view.redraw()
+        elif key in ("toolbar_colors", "toolbar_color_style"):
+            theme.apply()
         elif key == "hidden":
             self.lookup_action("hidden").set_state(GLib.Variant("b", settings["hidden"]))
             for view in self.views():
@@ -224,14 +228,14 @@ class Window(Adw.ApplicationWindow):
         plain = {"open": lambda: self.open_items(self.view.selection()), "open-tab": lambda: [self.open_tab(i.place, False) for i in self.view.selection() if i.is_dir], "quick-look": self.quick_look, "new-folder": self.new_folder, "new-file": self.new_file,
                  "rename": self.rename, "duplicate": lambda: self.transfer([i.file for i in self.view.selection()], self.view.folder, False), "trash": lambda: self.trash([i.file for i in self.view.selection()]), "delete": lambda: self.delete([i.file for i in self.view.selection()]),
                  "copy-across": lambda: self.transfer([i.file for i in self.view.selection()], self.other.view.folder, False), "move-across": lambda: self.transfer([i.file for i in self.view.selection()], self.other.view.folder, True),
-                 "zip": lambda: self.compress(".zip"), "targz": lambda: self.compress(".tar.gz"), "extract": self.extract, "permissions": self.permissions, "checksum": lambda: dialogs.checksum(self, self.view.selection()[0]), "empty-trash": self.empty_trash, "restore": self.restore,
+                 "zip": lambda: self.compress(".zip"), "targz": lambda: self.compress(".tar.gz"), "extract": self.extract, "convert-video": self.convert_video, "permissions": self.permissions, "checksum": lambda: dialogs.checksum(self, self.view.selection()[0]), "empty-trash": self.empty_trash, "restore": self.restore,
                  "undo": self.undo, "cut": lambda: self.copy(True), "copy": self.copy, "paste": self.paste, "select-all": lambda: self.view.model.select_all(), "select-none": lambda: self.view.model.unselect_all(), "copy-plain-path": lambda: self.copy_path("posix"),
                  "palette": lambda: Palette(self, [(n, "win." + a, k) for _, n, a, k, _ in COMMANDS if a != "palette" and self.lookup_action(a).get_enabled()]).present(self), "connect": lambda: dialogs.Connect(self).present(self), "edit-path": lambda: self.active.edit_path(),
                  "find": lambda: dialogs.Find(self, self.view.folder).present(self), "filter": lambda: self.active.filter.grab_focus(), "back": v("back"), "forward": v("forward"), "up": v("up"), "home": lambda: self.view.go(Gio.File.new_for_path(GLib.get_home_dir())),
                  "bookmark": lambda: (add_bookmark(self.view.folder.get_uri()), self.toast("Added to Bookmarks")), "view-list": lambda: self.view.set_mode("list"), "view-icons": lambda: self.view.set_mode("icons"), "switch-pane": self.switch_pane,
                  "zoom-in": lambda: self.zoom(1), "zoom-out": lambda: self.zoom(-1), "refresh": lambda: (self.view.load(), self.sidebar.refresh()), "new-tab": lambda: self.open_tab(self.view.folder), "close-tab": self.close_tab, "reopen-tab": self.reopen_tab,
                  "next-tab": lambda: self.active.tabs.select_next_page() or self.view.take_focus(), "previous-tab": lambda: self.active.tabs.select_previous_page() or self.view.take_focus(), "new-window": lambda: self.app.open_window([self.view.folder]),
-                 "preferences": lambda: dialogs.preferences(self.app, self), "shortcuts": self.show_shortcuts, "about": self.about, "menu": self.menu_by_key, "properties": self.show_properties, "open-other": self.open_other}
+                 "preferences": lambda: dialogs.preferences(self.app, self), "toolbar-colors": lambda: dialogs.ToolbarColors(self).present(self), "shortcuts": self.show_shortcuts, "about": self.about, "menu": self.menu_by_key, "properties": self.show_properties, "open-other": self.open_other}
         for name, function in plain.items():
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, f=function: self._busy() or f())
@@ -607,6 +611,60 @@ class Window(Adw.ApplicationWindow):
         item, folder = self.view.selection()[0], readable_path(self.view.folder)
         self._archive("Extracting", lambda check, progress: archive.extract(item.file.get_path(), folder, check, progress))
 
+    def convert_video(self, items=None):
+        chosen = items if items is not None else self.view.selection()
+        videos = [i.file.get_path() for i in chosen if not i.is_dir and is_local(i.file) and video.is_video(i.name) and i.file.get_path()]
+        folder_path = readable_path(self.view.folder)
+        if not videos or not folder_path:
+            self.toast("Select a local video file first")
+            return
+        dialogs.ConvertVideo(self, videos, folder_path, self._run_video_conversion).present(self)
+
+    def _run_video_conversion(self, pairs, options):
+        folder = self.view.folder
+        job = ops.Job("copy", "Converting video", [Gio.File.new_for_path(src) for src, _ in pairs])
+        self.jobs.append(job)
+        GLib.timeout_add(350, self._progress)
+
+        def run():
+            made = []
+            for index, (src, dst) in enumerate(pairs):
+                job.check()
+                job.current = os.path.basename(dst)
+                job.fraction = index / max(1, len(pairs))
+                out = video.convert(
+                    src, dst,
+                    fmt=options["fmt"],
+                    resolution=options["resolution"],
+                    codec=options["codec"],
+                    strip_audio=options["strip_audio"],
+                    optimize_web=options["optimize_web"],
+                    check=job.check,
+                )
+                made.append(out)
+                job.fraction = (index + 1) / max(1, len(pairs))
+            return made
+
+        def done(made, error):
+            self.jobs.remove(job)
+            self.job_row.set_reveal_child(bool(self.jobs))
+            if isinstance(error, ops.Stopped):
+                self.toast("Stopped")
+            elif error:
+                dialogs.ask(self, "That didn’t work", ops.explain(error), [("cancel", "OK")], lambda _k: None)
+            elif made:
+                files = [Gio.File.new_for_path(p) for p in made]
+                job.undo, job.made = [("made", f) for f in files], files
+                self.undos.append(job)
+                label = f"Converted “{files[0].get_basename()}”" if len(files) == 1 else f"Converted {len(files)} videos"
+                self.toast(label, True)
+                if folder.equal(self.view.folder):
+                    self.view.wanted = [f.get_basename() for f in files]
+                    self.view.load()
+            self.selection_changed()
+
+        work(run, done)
+
     def permissions(self):
         dialogs.permissions(self, self.view.selection(), lambda problems: (self.view.load(), self.toast(problems[0] if problems else "Permissions changed")))
 
@@ -705,8 +763,10 @@ class Window(Adw.ApplicationWindow):
         extras = [("Permissions…", "permissions")] if is_local(chosen[0].file) else []
         if len(chosen) == 1 and not chosen[0].is_dir:
             extras.append(("SHA-256 Checksum…", "checksum"))
+        videos = [i for i in chosen if not i.is_dir and is_local(i.file) and video.is_video(i.name)]
+        convert_item = [(("Convert Video…" if len(videos) == 1 else "Convert Videos…"), "convert-video")] if videos and readable_path(view.folder) else []
         return menu(opening, [("Cut", "cut"), ("Copy", "copy"), ("Paste", "paste"), ("Duplicate", "duplicate"), *across], [("Rename…", "rename"), ("Copy Path As", ways)],
-                    ([("Extract Here", "extract")] if len(chosen) == 1 and archive.can_extract(chosen[0].name) else []) + [("Compress", packed), *extras], [("Move to Trash", "trash"), ("Delete Permanently…", "delete")])
+                    convert_item + ([("Extract Here", "extract")] if len(chosen) == 1 and archive.can_extract(chosen[0].name) else []) + [("Compress", packed), *extras], [("Move to Trash", "trash"), ("Delete Permanently…", "delete")])
 
     def show_menu(self, widget, x, y):
         if self.popover:

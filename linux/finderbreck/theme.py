@@ -5,6 +5,18 @@ from collections import OrderedDict
 import cairo
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 from .background import slow, work
+from .core.toolbar_colors import (
+    TOOLBAR_BUTTONS,
+    TOOLBAR_BUTTON_IDS,
+    TOOLBAR_PRESET_BY_ROLE,
+    TOOLBAR_PRESET_COLOR_CODED,
+    TOOLBAR_SWATCHES,
+    contrast_with_white,
+    css_rgba as css,
+    parse_hex,
+    shade,
+    toolbar_css,
+)
 from .settings import settings
 try:
     import gi
@@ -23,15 +35,6 @@ def accent():
     return ACCENTS.get(settings["accent"], ACCENTS["Magenta"])
 
 
-def shade(color, amount):
-    """Towards white for positive amounts, black for negative."""
-    return tuple(c + (1 - c) * amount if amount > 0 else c * (1 + amount) for c in color)
-
-
-def css(color, alpha=1):
-    return "rgba(%d,%d,%d,%g)" % (*(round(c * 255) for c in color), alpha)
-
-
 def apply():
     manager = Adw.StyleManager.get_default()
     manager.set_color_scheme({"dark": Adw.ColorScheme.FORCE_DARK, "light": Adw.ColorScheme.FORCE_LIGHT}.get(settings["scheme"], Adw.ColorScheme.DEFAULT))
@@ -45,6 +48,9 @@ def apply():
              "stripe": "rgba(255,255,255,.028)" if dark else "rgba(0,0,0,.025)", "text": "#f1f0f3" if dark else "#242329"}
     for name in sorted(names, key=len, reverse=True):
         sheet = sheet.replace("$" + name, names[name])
+    extra = toolbar_css(settings["toolbar_colors"], settings["toolbar_color_style"])
+    if extra:
+        sheet = sheet + "\n" + extra + "\n"
     _provider.load_from_string(sheet)
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     _folders.clear()

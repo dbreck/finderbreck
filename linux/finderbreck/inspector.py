@@ -6,7 +6,7 @@ import stat
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 from . import theme
 from .background import work
-from .core import paths
+from .core import paths, video
 from .items import copy_text, date_text, is_local, size_text, where
 
 TEXT = ("text/", "application/json", "application/xml", "application/x-shellscript", "application/javascript", "application/x-yaml", "application/toml", "application/sql", "application/x-php")
@@ -85,6 +85,19 @@ class Inspector(Gtk.ScrolledWindow):
                 f"{size_text(r[0])}, {r[1]:,} item{'' if r[1] == 1 else 's'}"))) and False)
         if item.type.startswith("image/") and item.file.get_path():
             work(lambda: GdkPixbuf.Pixbuf.get_file_info(item.file.get_path()), lambda r, _e: token == self.token and r and r[0] and self._line("Dimensions", f"{r[1]} × {r[2]}", after=size.get_parent()))
+        elif not item.is_dir and is_local(item.file) and video.is_video(item.name) and item.file.get_path():
+            def show_video(info, _e):
+                if token != self.token or not info:
+                    return
+                w, h, dur = info
+                parts = []
+                if w and h:
+                    parts.append(f"{w} × {h}")
+                if dur:
+                    parts.append(video.format_duration(dur))
+                if parts:
+                    self._line("Video", " · ".join(parts), after=size.get_parent())
+            work(lambda: video.probe(item.file.get_path()), show_video)
         self._line("Modified", date_text(item.modified, True))
         if item.link:
             self._line("Links to", item.link)
@@ -99,6 +112,10 @@ class Inspector(Gtk.ScrolledWindow):
         if not item.uri.startswith("trash:"):
             self._line("Where", where(item.file.get_parent() or item.file).rstrip("/") or "/")
         self._copy(item)
+        if not item.is_dir and is_local(item.file) and video.is_video(item.name):
+            btn = Gtk.Button(label="Convert Video…", css_classes=["tool"], margin_top=2)
+            btn.connect("clicked", lambda *_: self.window.convert_video([item]))
+            self.box.append(btn)
 
     def _line(self, key, value, after=None):
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

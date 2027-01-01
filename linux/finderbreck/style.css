@@ -42,3 +42,9 @@ window.fb { background: $bg; color: $text; }
 .new-name { color: $accent_text; font-weight: 600; } .bad { color: var(--error-color); }
 
 .fb popover.menu modelbutton { min-height: 25px; padding-top: 2px; padding-bottom: 2px; }
+.fb .swatch { min-width: 18px; min-height: 18px; padding: 0; border-radius: 999px; border: 1px solid rgba(0,0,0,.35); }
+.fb .swatch.picked { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(0,0,0,.45); }
+.fb .swatch.clear { background: rgba(128,128,128,.22); }
+.fb .swatch.sw-magenta { background: #E63080; } .fb .swatch.sw-crimson { background: #EF4444; } .fb .swatch.sw-coral { background: #F97316; } .fb .swatch.sw-amber { background: #F59E0B; }
+.fb .swatch.sw-emerald { background: #10B981; } .fb .swatch.sw-teal { background: #14B8A6; } .fb .swatch.sw-cyan { background: #06B6D4; } .fb .swatch.sw-blue { background: #3B82F6; }
+.fb .swatch.sw-indigo { background: #6366F1; } .fb .swatch.sw-violet { background: #8B5CF6; } .fb .swatch.sw-slate { background: #94A3B8; }

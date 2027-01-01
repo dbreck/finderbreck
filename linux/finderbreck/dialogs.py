@@ -5,7 +5,7 @@ import stat
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 from . import theme
 from .background import work
-from .core import ops, rename, search, servers
+from .core import ops, rename, search, servers, video
 from .items import NOFOLLOW, date_text, size_text
 from .settings import settings
 
@@ -407,8 +407,228 @@ def checksum(window, item):
     work(add_up, lambda text, error: label.set_text(text or ops.explain(error or "")))
 
 
+def _rgba_to_hex(rgba):
+    r = max(0, min(255, round(rgba.red * 255)))
+    g = max(0, min(255, round(rgba.green * 255)))
+    b = max(0, min(255, round(rgba.blue * 255)))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def _hex_to_rgba(raw_hex):
+    rgb = theme.parse_hex(raw_hex) or theme.accent()
+    rgba = Gdk.RGBA()
+    rgba.red, rgba.green, rgba.blue, rgba.alpha = rgb[0], rgb[1], rgb[2], 1.0
+    return rgba
+
+
+class ConvertVideo(Adw.Dialog):
+    def __init__(self, window, sources, destination, done):
+        count = len(sources)
+        super().__init__(title="Convert Video" if count == 1 else f"Convert {count} Videos", content_width=640, content_height=520)
+        self.add_css_class("fb")
+        self.sources, self.destination, self.done = sources, destination, done
+        self.pairs, self.problems = [], {}
+        self.has_ffmpeg = bool(video.find_ffmpeg())
+
+        group = Adw.PreferencesGroup()
+        self.fmt = Adw.ComboRow(title="Format", model=Gtk.StringList.new([row[1] for row in video.FORMATS]), selected=0)
+        self.res = Adw.ComboRow(title="Size", model=Gtk.StringList.new([row[1] for row in video.RESOLUTIONS]), selected=0)
+        self.codec = Adw.ComboRow(title="Codec", model=Gtk.StringList.new([label for _, label in video.CODECS]), selected=0)
+        self.web = Adw.SwitchRow(title="Optimize for web (fast start)", active=True)
+        self.mute = Adw.SwitchRow(title="Mute audio", active=False)
+
+        for row in (self.fmt, self.res, self.codec):
+            row.connect("notify::selected", lambda *_: self._refresh())
+            group.add(row)
+        for row in (self.web, self.mute):
+            row.connect("notify::active", lambda *_: self._refresh())
+            group.add(row)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=16, margin_end=16, margin_bottom=16)
+        box.append(Gtk.Label(label="Destination: " + destination, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["dim", "caption"]))
+        box.append(group)
+
+        if not self.has_ffmpeg:
+            warn = Gtk.Label(
+                label="ffmpeg is not installed yet. Install it to convert videos (for example: sudo dnf install ffmpeg).",
+                wrap=True, xalign=0, css_classes=["bad"],
+            )
+            box.append(warn)
+
+        note = Gtk.Label(
+            label="Creates new files without overwriting existing names. Resizing never upscales and preserves aspect ratio.",
+            wrap=True, xalign=0, css_classes=["dim", "caption"],
+        )
+        box.append(note)
+
+        self.lines = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        box.append(self.lines)
+
+        header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda *_: self.close())
+        self.go = Gtk.Button(label="Convert", css_classes=["suggested-action"])
+        self.go.connect("clicked", self._start)
+        header.pack_start(cancel)
+        header.pack_end(self.go)
+
+        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=box))
+        view.add_top_bar(header)
+        self.set_child(view)
+        self._refresh()
+
+    def _options(self):
+        fmt_key = video.FORMATS[self.fmt.get_selected()][0]
+        res_key = video.RESOLUTIONS[self.res.get_selected()][0]
+        codec_key = video.CODECS[self.codec.get_selected()][0]
+        return {
+            "fmt": fmt_key,
+            "resolution": res_key,
+            "codec": codec_key,
+            "optimize_web": self.web.get_active(),
+            "strip_audio": self.mute.get_active(),
+        }
+
+    def _refresh(self):
+        opts = self._options()
+        _, _, _, audio_only, supports_codec, supports_mute, supports_faststart = video.FORMAT_BY_KEY[opts["fmt"]]
+        self.res.set_visible(not audio_only)
+        self.codec.set_visible(supports_codec)
+        self.web.set_visible(supports_faststart)
+        self.mute.set_visible(supports_mute)
+
+        self.pairs, self.problems = video.preview(self.sources, self.destination, opts["fmt"])
+        self.lines.remove_all()
+        for index, (src, dst) in enumerate(self.pairs):
+            if index == 60:
+                self.lines.append(Gtk.Label(label=f"and {len(self.pairs) - 60} more", css_classes=["dim"], margin_top=6, margin_bottom=6))
+                break
+            row = Gtk.Box(spacing=10, margin_start=12, margin_end=12, margin_top=6, margin_bottom=6, homogeneous=True)
+            row.append(Gtk.Label(label=os.path.basename(src), xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["dim"]))
+            reason = self.problems.get(index)
+            text = os.path.basename(dst) + (f"  ({reason})" if reason else "")
+            row.append(Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["bad"] if reason else ["new-name"]))
+            self.lines.append(row)
+        self.go.set_sensitive(self.has_ffmpeg and not self.problems and bool(self.pairs))
+
+    def _start(self, *_):
+        opts = self._options()
+        pairs = list(self.pairs)
+        self.close()
+        self.done(pairs, opts)
+
+
+def _build_toolbar_colors_page():
+    """Creates an Adw.PreferencesPage for per-button toolbar colors (used in Preferences and standalone dialog)."""
+    page = Adw.PreferencesPage(title="Toolbar", icon_name="applications-graphics-symbolic")
+    swatch_buttons = {}
+    pickers = {}
+    syncing = [False]
+
+    def set_button_color(button_id, hex_value):
+        updated = dict(settings["toolbar_colors"])
+        cleaned = (hex_value or "").strip().upper()
+        if cleaned:
+            updated[button_id] = cleaned
+        else:
+            updated.pop(button_id, None)
+        settings["toolbar_colors"] = updated
+        refresh_selection()
+
+    def apply_preset(preset):
+        settings["toolbar_colors"] = dict(preset)
+        refresh_selection()
+
+    def refresh_selection():
+        syncing[0] = True
+        try:
+            colors = settings["toolbar_colors"]
+            for button_id, items in swatch_buttons.items():
+                current = (colors.get(button_id) or "").upper()
+                for hex_val, btn in items:
+                    picked = (not current) if not hex_val else (current == hex_val.upper())
+                    (btn.add_css_class if picked else btn.remove_css_class)("picked")
+            for button_id, picker in pickers.items():
+                picker.set_rgba(_hex_to_rgba(colors.get(button_id)))
+            reset_btn.set_sensitive(bool(colors))
+        finally:
+            syncing[0] = False
+
+    controls = Adw.PreferencesGroup(title="Toolbar Button Colors", description="Give each toolbar button its own color so key actions stand out at a glance. Changes apply live.")
+    styles = ["icon", "button"]
+    style_row = Adw.ComboRow(
+        title="Button style",
+        model=Gtk.StringList.new(["Icon Color", "Colored Button"]),
+        selected=styles.index(settings["toolbar_color_style"]) if settings["toolbar_color_style"] in styles else 0,
+    )
+    style_row.connect("notify::selected", lambda r, _: settings.__setitem__("toolbar_color_style", styles[r.get_selected()]))
+    controls.add(style_row)
+
+    presets_row = Adw.ActionRow(title="Starter palettes", subtitle="Apply a palette, then tweak any button below")
+    preset_box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+    for label, preset in (("Color-Coded", theme.TOOLBAR_PRESET_COLOR_CODED), ("By Role", theme.TOOLBAR_PRESET_BY_ROLE)):
+        btn = Gtk.Button(label=label, css_classes=["tool"])
+        btn.connect("clicked", lambda _b, p=preset: apply_preset(p))
+        preset_box.append(btn)
+    reset_btn = Gtk.Button(label="Reset All", css_classes=["tool"])
+    reset_btn.connect("clicked", lambda *_: apply_preset({}))
+    preset_box.append(reset_btn)
+    presets_row.add_suffix(preset_box)
+    controls.add(presets_row)
+    page.add(controls)
+
+    groups_seen = []
+    for _bid, _title, _icon, grp in theme.TOOLBAR_BUTTONS:
+        if grp not in groups_seen:
+            groups_seen.append(grp)
+
+    for grp in groups_seen:
+        group = Adw.PreferencesGroup(title=grp)
+        for button_id, title, icon_name, b_grp in theme.TOOLBAR_BUTTONS:
+            if b_grp != grp:
+                continue
+            row = Adw.ActionRow(title=title)
+            preview = Gtk.Button(icon_name=icon_name, css_classes=["tool", f"tb-{button_id}"], valign=Gtk.Align.CENTER, can_focus=False)
+            preview.set_sensitive(True)
+            row.add_prefix(preview)
+
+            strip = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+            swatch_buttons[button_id] = []
+            for sw_name, sw_hex in theme.TOOLBAR_SWATCHES:
+                classes = ["swatch", "clear"] if not sw_hex else ["swatch", f"sw-{sw_name.lower()}"]
+                sw_btn = Gtk.Button(css_classes=classes, tooltip_text=f"{title}: {sw_name}", valign=Gtk.Align.CENTER)
+                if not sw_hex:
+                    sw_btn.set_icon_name("action-unavailable-symbolic")
+                sw_btn.connect("clicked", lambda _b, bid=button_id, hx=sw_hex: set_button_color(bid, hx))
+                strip.append(sw_btn)
+                swatch_buttons[button_id].append((sw_hex, sw_btn))
+
+            color_dialog = Gtk.ColorDialog(with_alpha=False, title=f"{title} Color")
+            picker = Gtk.ColorDialogButton(dialog=color_dialog, valign=Gtk.Align.CENTER, tooltip_text=f"Pick any custom color for {title}")
+            picker.connect("notify::rgba", lambda p, _pspec, bid=button_id: not syncing[0] and set_button_color(bid, _rgba_to_hex(p.get_rgba())))
+            strip.append(picker)
+            pickers[button_id] = picker
+
+            row.add_suffix(strip)
+            group.add(row)
+        page.add(group)
+
+    refresh_selection()
+    return page
+
+
+class ToolbarColors(Adw.Dialog):
+    def __init__(self, window):
+        super().__init__(title="Toolbar Button Colors", content_width=640, content_height=580)
+        self.add_css_class("fb")
+        header = Adw.HeaderBar()
+        view = Adw.ToolbarView(content=_build_toolbar_colors_page())
+        view.add_top_bar(header)
+        self.set_child(view)
+
+
 def preferences(app, window):
-    page = Adw.PreferencesPage()
+    page = Adw.PreferencesPage(title="General", icon_name="preferences-system-symbolic")
     look = Adw.PreferencesGroup(title="Appearance")
     schemes = ["dark", "light", "system"]
     scheme = Adw.ComboRow(title="Theme", model=Gtk.StringList.new(["Dark", "Light", "Same as the desktop"]), selected=schemes.index(settings["scheme"]))
@@ -435,8 +655,10 @@ def preferences(app, window):
     files.add(main)
     page.add(look)
     page.add(files)
-    dialog = Adw.PreferencesDialog(content_width=520)
+    dialog = Adw.PreferencesDialog(content_width=640)
+    dialog.add_css_class("fb")
     dialog.add(page)
+    dialog.add(_build_toolbar_colors_page())
     dialog.present(window)
 
 
